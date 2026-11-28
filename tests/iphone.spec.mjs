@@ -11,7 +11,7 @@ const EXEMPLE = [
    b: {date: jour(3), sport: "Course", dist: 6000, duree: 2100, effort: 5, titre: "", note: "", nom: ""},
    c: {date: jour(5), sport: "Multi", dist: null, duree: 4800, effort: 8, nom: "Triathlon", titre: "", note: "", preset: "Triathlon", transitions: 240,
        segments: [{sport: "Natation", dist: 750, duree: 900}, {sport: "Vélo", dist: 20000, duree: 2400}, {sport: "Course", dist: 5000, duree: 1260}]},
-   d: {date: jour(8), sport: "Force", dist: null, duree: 1800, effort: 4, titre: "", note: "", nom: ""},
+   d: {date: jour(8), sport: "Force", dist: null, duree: 1800, titre: "", note: "", nom: ""},   // sans effort : « effort ? »
    e: {date: jour(12), sport: "Natation", dist: 1800, duree: 2700, effort: 7, titre: "", note: "", nom: ""},
    f: {date: jour(35), sport: "Natation", dist: 1500, duree: 2400, effort: 5, titre: "", note: "", nom: ""}},
   {p1: {nage: "Crawl", dist: 100, bassin: 25, temps: 96, date: jour(20), note: ""},
@@ -148,6 +148,7 @@ for(const colorScheme of ["light", "dark"]){
     const erreurs = surveiller(page);
     await page.goto("./");
     fs.mkdirSync(CAPTURES, {recursive: true});
+    await expect(page.locator("#journal .noeff")).toHaveCount(1);
     for(const onglet of ["journal", "totaux", "records", "predictions"]){
       await page.click(`#tab-${onglet}`);
       await page.waitForTimeout(150);
@@ -165,6 +166,44 @@ for(const colorScheme of ["light", "dark"]){
     await context.close();
   });
 }
+
+test("« Refaire aujourd'hui » préremplit une nouvelle séance sans toucher l'originale", async ({page, context}) => {
+  await fauxSupabase(context, {connecte: false});
+  await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, EXEMPLE);
+  const erreurs = surveiller(page);
+  await page.goto("./");
+  const auj = await page.evaluate(() => TODAY);
+  const n0 = Object.keys(EXEMPLE[0]).length;
+
+  // natation
+  await page.click("[data-act=eopen][data-id=a]");
+  await page.click("[data-act=redo]");
+  const f = page.locator("#addWrap form[data-form=seance]");
+  await expect(f.locator("[name=dist]")).toHaveValue("2200");
+  await expect(f.locator("[name=duree]")).toHaveValue("55 min");
+  await expect(f.locator("[name=date]")).toHaveValue(auj);
+  await expect(f.locator("[name=effort]")).toHaveValue("");
+  await f.locator("[data-act=eff][data-v='6']").click();
+  await f.locator("button[type=submit]").first().click();
+  const apres = await page.evaluate(() => store.list("seances"));
+  expect(Object.keys(apres)).toHaveLength(n0 + 1);
+  const nouvelle = Object.entries(apres).find(([id]) => !(id in EXEMPLE[0]))[1];
+  expect([nouvelle.date, nouvelle.sport, nouvelle.dist, nouvelle.duree, nouvelle.effort]).toEqual([auj, "Natation", 2200, 3300, 6]);
+  expect(apres.a).toEqual(EXEMPLE[0].a);
+
+  // Multi : les 3 étapes sont recopiées
+  await page.click("[data-act=eopen][data-id=c]");
+  await page.click("[data-act=redo]");
+  for(const [i, v] of [[0, "750"], [1, "20"], [2, "5"]]) await expect(f.locator(`[name=seg-dist-${i}]`)).toHaveValue(v);
+  await f.locator("[data-act=eff][data-v='7']").click();
+  await f.locator("button[type=submit]").first().click();
+  const multis = Object.values(await page.evaluate(() => store.list("seances"))).filter(x => x.sport === "Multi");
+  expect(multis).toHaveLength(2);
+  const m = multis.find(x => x.date === auj);
+  expect(m.segments).toEqual(EXEMPLE[0].c.segments);
+  expect(m.effort).toBe(7);
+  expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
 
 test("manifeste et balises d'installation", async ({page, request}) => {
   const m = await (await request.get("manifest.webmanifest")).json();

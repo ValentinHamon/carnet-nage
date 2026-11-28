@@ -133,6 +133,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .wdays .r.top span:first-child{font-weight:600}
 .dd .legs{display:flex;gap:4px;flex-wrap:wrap;width:100%}
 .dd .legs i{font-style:normal;font-size:12px;color:var(--muted);border-left:3px solid var(--c);padding:0 6px 0 4px}
+.item .dd .noeff{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:4px;padding:0 5px}
 .multi{display:grid;gap:6px}
 .multi .lbl{font-size:12px;color:var(--muted)}
 .legs-form{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -376,7 +377,7 @@ function seanceForm(x, id){
     ${nodist?"":`<label>Distance (${run?"km":"m"})<input id="f-dist-${id||"n"}" name="dist" type="number" inputmode="decimal" min="0" step="${run?"0.01":"25"}" value="${esc(distVal)}" ${sp==="Natation"?"required":""}></label>`}
     ${multi?multiBlock(x,id):""}
     ${multi?"":`<label>Durée<input id="f-dur-${id||"n"}" name="duree" type="text" inputmode="text" autocomplete="off" autocapitalize="off" placeholder="1h15 ou 45 min" value="${esc(x.duree!=null?fmtDuree(x.duree):"")}"></label>`}
-    <div class="full effort"><span class="lbl">Effort ressenti</span>
+    <div class="full effort"><span class="lbl">Effort ressenti (sert aux prédictions)</span>
       <input type="hidden" name="effort" value="${esc(x.effort??"")}">
       <div class="effrow" role="group" aria-label="Effort de 1 à 10">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-act="eff" data-v="${n}" aria-pressed="${+x.effort===n}" class="e${effLevel(n)}">${n}</button>`).join("")}</div>
       <span class="hint">1 très facile · 5 soutenu · 8 dur · 10 à fond</span></div>
@@ -388,6 +389,7 @@ function seanceForm(x, id){
     <div class="btnrow"><button class="save" type="submit">${id?"Enregistrer":"Ajouter"}</button>
       ${id?"":`<button class="ghost" type="submit" name="next" value="1">Ajouter et noter une autre</button>`}
       <button class="ghost" type="button" data-act="${id?"ecancel":"ncancel"}">Annuler</button>
+      ${id?`<button class="ghost" type="button" data-act="redo">Refaire aujourd'hui</button>`:""}
       ${id?`<button class="danger" type="button" data-act="sdel">${confirmDel===id?"Confirmer la suppression":"Supprimer"}</button>`:""}</div>
   </form>`;
 }
@@ -453,7 +455,7 @@ function itemHTML(id,x){
   return `<div class="item" style="--c:${SPORTS[x.sport]||"var(--other)"}">
     <button class="row" data-act="eopen" data-id="${id}" aria-expanded="${editId===id}" aria-label="${esc(x.sport)} du ${d.getDate()} ${MOIS[d.getMonth()]} : ${esc(dist)}${dur?", "+esc(dur):""}. Modifier">
       <span class="date num"><b>${d.getDate()}</b><small>${JOURS[d.getDay()]}</small></span>
-      <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${legs?`<span class="legs">${legs}</span>`:""}</span>
+      <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${x.effort?"":`<span class="noeff">effort ?</span>`}${legs?`<span class="legs">${legs}</span>`:""}</span>
       <span class="mod">${editId===id?"Fermer":"Modifier"}</span>
     </button>
     ${editId===id?`<div class="edit">${seanceForm(editDraft,id)}</div>`:""}
@@ -725,6 +727,13 @@ document.addEventListener("click", ev=>{
   if(a==="nsport"){ const f=b.closest("form"); const keep=readDraft(f,draft); draft=initMulti({...keep, sport:b.dataset.v, dist:null, duree:parseDuree(keep.dureeTxt)}); newSport=b.dataset.v; renderJournal(); }
   if(a==="eopen"){ const id=b.dataset.id; if(editId===id){ editId=null; } else { editId=id; editDraft={...seances[id]}; } confirmDel=null; renderJournal(); }
   if(a==="ecancel"){ editId=null; confirmDel=null; renderJournal(); }
+  if(a==="redo"){ const x=seances[b.closest("form").dataset.id]; if(!x) return;
+    // copie de la séance, datée d'aujourd'hui ; l'effort et la note se notent à chaque fois
+    draft={sport:x.sport, dist:x.dist??null, duree:x.duree??null, nom:x.nom||"", titre:x.titre||"",
+      ...(x.sport==="Multi" ? {segments:(x.segments||[]).map(g=>({...g})), transitions:x.transitions??null, preset:x.preset||null} : {}),
+      date:TODAY};
+    newSport=x.sport; editId=null; confirmDel=null; addOpen=true; renderJournal();
+    $("#addWrap").scrollIntoView({block:"start"}); status("Séance reprise avec la date du jour. Note l'effort, puis Ajouter."); return; }
   if(a==="esport"){ const f=b.closest("form"); const keep=readDraft(f,editDraft); editDraft=initMulti({...keep, sport:b.dataset.v, dist:null, duree:parseDuree(keep.dureeTxt)}); renderJournal(); }
   if(a==="preset"||a==="segadd"||a==="segdel"){ const f=b.closest("form"), isEdit=!!f.dataset.id; let d=readDraft(f, isEdit?editDraft:draft);
     if(a==="preset"){ const old=d.segments||[]; d.segments=PRESETS[b.dataset.v].map((sp,i)=>old[i]&&old[i].sport===sp?old[i]:{sport:sp}); d.preset=b.dataset.v;
