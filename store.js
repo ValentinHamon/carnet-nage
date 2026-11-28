@@ -8,7 +8,7 @@
 //   store.delete(coll, id)    -> Promise<...> (suppression douce côté serveur : deleted = true)
 //   store.subscribe(coll, cb) -> cb(docs, origine) à chaque changement ; renvoie unsubscribe
 //   store.status, store.onStatus(cb), store.enAttente()
-//   store.auth.envoyerCode(email), store.auth.verifier(email, code), store.auth.deconnexion(), store.auth.user()
+//   store.auth.connexion(email, mdp), store.auth.creerCompte(email, mdp), store.auth.deconnexion(), store.auth.user()
 //   store.demarrer()
 (function(){
   "use strict";
@@ -146,7 +146,7 @@
   let pullT = null;
   const schedule = () => { clearTimeout(pullT); pullT = setTimeout(flush, 400); };
 
-  // ---- connexion (code à 6 chiffres reçu par e-mail : marche dans la PWA installée)
+  // ---- connexion par e-mail + mot de passe (un lien e-mail s'ouvrirait dans Safari, pas dans la PWA installée)
   function setUser(u){
     const prev = user && user.id; user = u || null;
     if(channel){ client.removeChannel(channel); channel = null; }
@@ -164,12 +164,14 @@
   const needClient = () => { if(!client) throw new Error("Supabase n'est pas configuré (config.js)."); };
   const auth = {
     user: () => user,
-    async envoyerCode(email){ needClient();
-      const {error} = await client.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname}});
-      if(error) throw error; },
-    async verifier(email, code){ needClient();
-      const {data, error} = await client.auth.verifyOtp({email, token: String(code).replace(/\s/g, ""), type: "email"});
+    async connexion(email, password){ needClient();
+      const {data, error} = await client.auth.signInWithPassword({email, password});
       if(error) throw error; return data.user; },
+    async creerCompte(email, password){ needClient();
+      const {data, error} = await client.auth.signUp({email, password});
+      if(error) throw error;
+      if(!data.session) throw new Error("Compte créé, mais la confirmation par e-mail est activée dans Supabase : désactive-la, puis connecte-toi.");
+      return data.user; },
     async deconnexion(){ needClient(); const {error} = await client.auth.signOut(); if(error) throw error; }
   };
 

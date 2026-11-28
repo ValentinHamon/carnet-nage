@@ -155,6 +155,9 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .pb li .gain{color:var(--run);font-size:13px;font-weight:600}
 .pb li button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px;text-decoration:underline}
 .pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;border:1px solid var(--c);color:var(--c)}
+.data .who{font-size:14px;margin:6px 0}
+.data [hidden]{display:none!important}
+.data form.f{margin-top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -213,6 +216,21 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
       <h2>Allure séance (natation)</h2>
       <p class="cap">Durée totale divisée par la distance, repos et éducatifs compris : ce n'est pas ton allure de nage. Elle montre si une même séance passe plus vite. Plus le point est haut, plus c'est rapide.</p>
       <div id="paceWrap"></div>
+    </div>
+    <div class="panel data" id="dataPanel">
+      <h2>Données</h2>
+      <p class="cap" id="syncCap"></p>
+      <div id="authOut">
+        <form class="f" data-form="login" id="loginForm">
+          <label class="full">E-mail<input type="email" name="email" autocomplete="email" inputmode="email" required></label>
+          <label class="full">Mot de passe<input type="password" name="password" autocomplete="current-password" minlength="8" required></label>
+          <div class="btnrow"><button class="save" type="submit" id="loginBtn">Se connecter</button><button class="ghost" type="button" data-act="signup" id="signupBtn">Créer mon compte</button></div>
+        </form>
+      </div>
+      <div id="authIn" hidden>
+        <p class="who">Connecté : <b id="authEmail"></b></p>
+        <div class="btnrow"><button class="ghost" type="button" data-act="logout">Se déconnecter</button></div>
+      </div>
     </div>
   </section>
 
@@ -728,6 +746,41 @@ lsLoad();
 let startTab="journal"; try{ const t=localStorage.getItem("carnet-tab"); if(tabs.includes(t)) startTab=t; }catch(e){}
 showTab(startTab);
 
+// ---- données : connexion et état de la sauvegarde
+const SYNC_TXT = {
+  "local": "Pas de sauvegarde en ligne configurée : les données restent sur cet appareil.",
+  "non connecté": "Non connecté : les données restent sur cet appareil. Connecte-toi pour les sauvegarder.",
+  "hors ligne": "Hors ligne. Les séances sont gardées sur cet appareil et partiront au retour du réseau.",
+  "synchro": "Synchronisation…",
+  "à jour": "Tout est sauvegardé en ligne.",
+  "erreur": "Synchronisation impossible pour l'instant. Rien n'est perdu : tout reste sur cet appareil."};
+function renderData(){
+  const n=store.enAttente(), u=store.auth.user();
+  $("#syncCap").textContent = (SYNC_TXT[store.status]||"") + (n && store.status!=="à jour" ? ` ${n} modification${n>1?"s":""} en attente.` : "");
+  $("#authOut").hidden = !!u || store.status==="local"; $("#authIn").hidden = !u;
+  if(u) $("#authEmail").textContent = u.email||"";
+}
+async function login(creer){
+  const f=$("#loginForm"); if(!f.reportValidity()) return;
+  const btns=[$("#loginBtn"),$("#signupBtn")]; btns.forEach(b=>b.disabled=true);
+  try{
+    await (creer ? store.auth.creerCompte : store.auth.connexion)(f.email.value.trim(), f.password.value);
+    f.reset(); status("Connecté. Synchronisation…");
+  }catch(e){
+    const m=e&&e.message||"";
+    status(/invalid login/i.test(m) ? "E-mail ou mot de passe incorrect."
+      : /signups? not allowed|disabled/i.test(m) ? "La création de compte est fermée."
+      : (creer?"Création impossible : ":"Connexion impossible : ")+(m||"erreur")+"."); }
+  finally{ btns.forEach(b=>b.disabled=false); renderData(); }
+}
+document.addEventListener("submit", ev=>{ if(ev.target.dataset.form!=="login") return; ev.preventDefault(); login(false); });
+document.addEventListener("click", async ev=>{
+  const b=ev.target.closest("[data-act]"); if(!b) return;
+  if(b.dataset.act==="signup") login(true);
+  if(b.dataset.act==="logout"){ try{ await store.auth.deconnexion(); status("Déconnecté. Les données restent sur cet appareil."); }catch(e){ status("Déconnexion impossible."); } renderData(); }
+});
+store.onStatus(renderData);
+
 {
   const busy = () => addOpen || editId || pbOpen || pbEdit;
   const sync = (coll, local) => store.subscribe(coll, docs=>{
@@ -737,8 +790,9 @@ showTab(startTab);
     if(!busy()) render(); else { if(!$("#view-totaux").hidden) renderTotaux(); }
   });
   sync("seances", seances); sync("pb", pbs);
+  store.subscribe("seances", renderData); store.subscribe("pb", renderData);
   store.onStatus(s=>{ if(s==="erreur") status("Synchronisation indisponible. Tes données restent sur cet appareil."); });
-  store.demarrer();
+  store.demarrer(); renderData();
 }
 </script>
 </body>
