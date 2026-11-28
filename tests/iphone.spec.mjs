@@ -1,0 +1,190 @@
+// Vérifie la PWA comme sur un iPhone (skill verifier-iphone).
+// Supabase est simulé en mémoire : les tests n'écrivent jamais dans la vraie base.
+import { test, expect } from "@playwright/test";
+import fs from "node:fs";
+
+const CAPTURES = "tests/captures";
+// Données fictives pour les captures (jamais les vraies données)
+const jour = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+const EXEMPLE = [
+  {a: {date: jour(1), sport: "Natation", dist: 2200, duree: 3300, effort: 6, titre: "Pyramide", note: "", nom: ""},
+   b: {date: jour(3), sport: "Course", dist: 6000, duree: 2100, effort: 5, titre: "", note: "", nom: ""},
+   c: {date: jour(5), sport: "Multi", dist: null, duree: 4800, effort: 8, nom: "Triathlon", titre: "", note: "", preset: "Triathlon", transitions: 240,
+       segments: [{sport: "Natation", dist: 750, duree: 900}, {sport: "Vélo", dist: 20000, duree: 2400}, {sport: "Course", dist: 5000, duree: 1260}]},
+   d: {date: jour(8), sport: "Force", dist: null, duree: 1800, effort: 4, titre: "", note: "", nom: ""},
+   e: {date: jour(12), sport: "Natation", dist: 1800, duree: 2700, effort: 7, titre: "", note: "", nom: ""}},
+  {p1: {nage: "Crawl", dist: 100, bassin: 25, temps: 96, date: jour(20), note: ""},
+   p2: {nage: "Crawl", dist: 100, bassin: 25, temps: 90.5, date: jour(6), note: ""},
+   p3: {nage: "Crawl", dist: 400, bassin: 25, temps: 470, date: jour(10), note: ""}}
+];
+const UID = "00000000-0000-4000-8000-000000000001";
+
+// ---- faux Supabase : session valide, REST en mémoire, temps réel muet
+function jwt(payload){ const b = o => Buffer.from(JSON.stringify(o)).toString("base64url"); return `${b({alg:"HS256",typ:"JWT"})}.${b(payload)}.sig`; }
+async function fauxSupabase(context, {connecte = true} = {}){
+  const db = {seances: {}, pb: {}};
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  await context.route(/\/config\.js$/, r => r.fulfill({contentType: "text/javascript",
+    body: 'window.CARNET_CONFIG={supabaseUrl:"https://faux.supabase.co",supabaseAnonKey:"sb_publishable_faux"};'}));
+  const user = {id: UID, email: "test@exemple.fr", aud: "authenticated", role: "authenticated"};
+  if(connecte) await context.addInitScript(s => { if(!localStorage.getItem("carnet-auth")) localStorage.setItem("carnet-auth", s); },
+    JSON.stringify({access_token: jwt({sub: UID, role: "authenticated", exp}), token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r", user}));
+  await context.route(/\.supabase\.co\/auth\/v1\//, r => r.fulfill({json: user}));
+  await context.route(/\.supabase\.co\/rest\/v1\//, async r => {
+    const req = r.request(), url = new URL(req.url()), table = url.pathname.split("/").pop();
+    const rows = db[table];
+    if(req.method() === "GET") return r.fulfill({json: Object.values(rows).filter(x => !x.deleted).sort((a, b) => a.id < b.id ? -1 : 1)});
+    if(req.method() === "POST"){
+      const ignorer = /ignore-duplicates/.test(req.headers()["prefer"] || "");
+      for(const row of [].concat(req.postDataJSON())) if(!(ignorer && rows[row.id])) rows[row.id] = {...row, updated: new Date().toISOString()};
+      return r.fulfill({status: 201, body: ""});
+    }
+    if(req.method() === "PATCH"){
+      const id = url.searchParams.get("id").replace(/^eq\./, "");
+      if(rows[id]) Object.assign(rows[id], req.postDataJSON());
+      return r.fulfill({status: 204, body: ""});
+    }
+    return r.fulfill({status: 405, body: ""});
+  });
+  await context.routeWebSocket(/\.supabase\.co\/realtime\//, () => {});
+  return db;
+}
+
+function surveiller(page){
+  const erreurs = [];
+  page.on("pageerror", e => erreurs.push(e.message));
+  page.on("console", m => { if(m.type() === "error") erreurs.push(m.text()); });
+  return erreurs;
+}
+// hors ligne, le navigateur signale l'échec du « preconnect » vers Google Fonts : sans effet
+const vraiesErreurs = (e, horsLigne) => e.filter(x => !(horsLigne && /preconnect|fonts\.googleapis/.test(x)));
+
+async function ajouterNatation(page, m, duree){
+  await page.click("[data-act=nopen]");
+  await page.click("form[data-form=seance] [data-act=nsport][data-v=Natation]");
+  await page.fill("form[data-form=seance] [name=dist]", String(m));
+  await page.fill("form[data-form=seance] [name=duree]", duree);
+  await page.locator("form[data-form=seance] button[type=submit]").first().click();
+}
+
+// Dans WebKit, une page contrôlée par le service worker échappe à l'interception réseau de Playwright :
+// les tests qui simulent Supabase bloquent donc le service worker. Le hors-ligne réel est testé à part.
+test.describe("avec Supabase simulé", () => {
+test.use({serviceWorkers: "block"});
+
+test("une séance de natation et une Multi à 3 étapes survivent au rechargement et partent dans Supabase", async ({page, context}) => {
+  const db = await fauxSupabase(context);
+  const erreurs = surveiller(page);
+  await page.goto("./");
+  await ajouterNatation(page, 1500, "35");
+  await expect(page.locator("#heroV")).toHaveText("1,5");
+
+  await page.click("[data-act=nopen]");
+  await page.click("form[data-form=seance] [data-act=nsport][data-v=Multi]");
+  await page.click("form[data-form=seance] [data-act=preset][data-v=Triathlon]");
+  const f = page.locator("form[data-form=seance]");
+  for(const [i, d, t] of [[0, "750", "15"], [1, "20", "40"], [2, "5", "25"]]){
+    await f.locator(`[name=seg-dist-${i}]`).fill(d);
+    await f.locator(`[name=seg-dur-${i}]`).fill(t);
+  }
+  await f.locator("button[type=submit]").first().click();
+  await expect(page.locator("#heroV")).toHaveText("2,3");   // 1500 + 750 m nagés, via flat()
+
+  await page.reload();
+  await expect(page.locator("#heroV")).toHaveText("2,3");
+  await expect.poll(() => Object.values(db.seances).length).toBe(2);
+  const multi = Object.values(db.seances).find(x => x.sport === "Multi");
+  expect(multi.segments.map(g => [g.sport, g.dist, g.duree])).toEqual([["Natation", 750, 900], ["Vélo", 20000, 2400], ["Course", 5000, 1500]]);
+  expect(multi.user_id).toBe(UID);
+  expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
+test("une saisie hors ligne part dans Supabase au retour du réseau", async ({page, context}) => {
+  const db = await fauxSupabase(context);
+  const erreurs = surveiller(page);
+  await page.goto("./");
+  await expect.poll(() => page.evaluate(() => store.status)).toBe("à jour");
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await ajouterNatation(page, 1000, "25");
+  await expect(page.locator("#status")).toHaveText("Enregistré sur cet appareil.");
+  expect(Object.keys(db.seances)).toHaveLength(0);
+  expect(await page.evaluate(() => store.enAttente())).toBe(1);
+
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => Object.values(db.seances).map(x => x.dist)).toEqual([1000]);
+  await expect.poll(() => page.evaluate(() => store.enAttente())).toBe(0);
+  expect(vraiesErreurs(erreurs, true)).toEqual([]);
+});
+});
+
+test("hors ligne : avec le service worker, l'app s'ouvre et accepte une saisie", async ({page, context}) => {
+  const erreurs = surveiller(page);   // sans connexion : aucune requête vers Supabase
+  await page.goto("./");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("nav.tabs")).toBeVisible();
+  const police = await page.evaluate(() => document.fonts.check('700 52px "Barlow Condensed"'));
+  expect(police, "polices disponibles hors ligne").toBe(true);
+  await ajouterNatation(page, 1000, "25");
+  await expect(page.locator("#status")).toHaveText("Enregistré sur cet appareil.");
+  await page.reload();
+  await expect(page.locator("#heroV")).toHaveText("1,0");
+  expect(await page.evaluate(() => store.enAttente())).toBe(1);
+  expect(vraiesErreurs(erreurs, true)).toEqual([]);
+});
+
+for(const colorScheme of ["light", "dark"]){
+  test(`affichage ${colorScheme} : chaque onglet, sans défilement horizontal ni erreur`, async ({browser}) => {
+    const context = await browser.newContext({...test.info().project.use, colorScheme});
+    await fauxSupabase(context, {connecte: false});
+    await context.addInitScript(([s, pb]) => { localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); }, EXEMPLE);
+    const page = await context.newPage();
+    const erreurs = surveiller(page);
+    await page.goto("./");
+    fs.mkdirSync(CAPTURES, {recursive: true});
+    for(const onglet of ["journal", "totaux", "records"]){
+      await page.click(`#tab-${onglet}`);
+      await page.waitForTimeout(150);
+      const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      expect(sw, `défilement horizontal dans ${onglet}`).toBeLessThanOrEqual(iw);
+      await page.screenshot({path: `${CAPTURES}/${onglet}-${colorScheme}.png`, fullPage: true});
+    }
+    expect(vraiesErreurs(erreurs, false)).toEqual([]);
+    await context.close();
+  });
+}
+
+test("manifeste et balises d'installation", async ({page, request}) => {
+  const m = await (await request.get("manifest.webmanifest")).json();
+  expect(m.name).toBeTruthy();
+  expect(m.short_name.length).toBeLessThanOrEqual(12);
+  expect(m.start_url).toBeTruthy();
+  expect(m.display).toBe("standalone");
+  expect(m.background_color).toBeTruthy();
+  expect(m.theme_color).toBeTruthy();
+  expect(m.icons.map(i => i.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+  for(const i of m.icons) expect((await request.get(i.src)).ok()).toBe(true);
+
+  await page.goto("./");
+  const head = await page.evaluate(() => ({
+    touch: document.querySelector("link[rel=apple-touch-icon]")?.getAttribute("href"),
+    capable: document.querySelector("meta[name=apple-mobile-web-app-capable]")?.content,
+    barre: document.querySelector("meta[name=apple-mobile-web-app-status-bar-style]")?.content,
+    viewport: document.querySelector("meta[name=viewport]")?.content
+  }));
+  expect(head.capable).toBe("yes");
+  expect(head.barre).toBeTruthy();
+  expect(head.viewport).toContain("viewport-fit=cover");
+  // apple-touch-icon : 180 x 180, sans canal alpha (type de couleur PNG 2 = RGB)
+  const png = await (await request.get(head.touch)).body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([180, 180, 2]);
+  // safe-area et persistance du stockage
+  const css = await page.evaluate(() => [...document.styleSheets].flatMap(s => { try{ return [...s.cssRules].map(r => r.cssText); }catch(e){ return []; } }).join("\n"));
+  expect(css).toContain("safe-area-inset-top");
+  expect(css).toContain("safe-area-inset-bottom");
+  expect(fs.readFileSync("store.js", "utf8")).toContain("navigator.storage.persist()");
+});
