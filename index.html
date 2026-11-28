@@ -157,6 +157,8 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;border:1px solid var(--c);color:var(--c)}
 .data .who{font-size:14px;margin:6px 0}
 .data [hidden]{display:none!important}
+.data .io{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.data .io ul{margin:6px 0 10px;padding-left:18px;font-size:14px}
 .data form.f{margin-top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -230,6 +232,12 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
       <div id="authIn" hidden>
         <p class="who">Connecté : <b id="authEmail"></b></p>
         <div class="btnrow"><button class="ghost" type="button" data-act="logout">Se déconnecter</button></div>
+      </div>
+      <div class="io">
+        <p class="cap">Garde de temps en temps une copie sur ton téléphone : iOS peut vider le stockage de l'app.</p>
+        <div class="btnrow"><button class="save" type="button" data-act="export">Exporter mes données (JSON)</button><button class="ghost" type="button" data-act="import">Importer</button></div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <div id="importOut"></div>
       </div>
     </div>
   </section>
@@ -780,6 +788,49 @@ document.addEventListener("click", async ev=>{
   if(b.dataset.act==="logout"){ try{ await store.auth.deconnexion(); status("Déconnecté. Les données restent sur cet appareil."); }catch(e){ status("Déconnexion impossible."); } renderData(); }
 });
 store.onStatus(renderData);
+
+// ---- export / import JSON
+async function exporterJSON(){
+  const d=store.exporter(), nom=`carnet-nage-${d.exporte_le}.json`;
+  const file=new File([JSON.stringify(d,null,1)], nom, {type:"application/json"});
+  const n=`${Object.keys(d.seances).length} séances et ${Object.keys(d.pb).length} temps`;
+  if(matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:nom}); status(`Export prêt : ${n}.`); }
+    catch(e){ if(e.name!=="AbortError") status("Export impossible ("+e.message+")."); }
+    return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=nom;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  status(`Exporté : ${n}.`);
+}
+let importAn=null;
+const descImport = x => x.coll==="seances" ? `${D(x.doc.date).getDate()} ${MOISC[D(x.doc.date).getMonth()]} · ${SPORT_LBL[x.doc.sport]||x.doc.sport}${x.doc.dist?" "+distLabel(x.doc):""}${x.doc.duree?" · "+fmtDuree(x.doc.duree):""}`
+  : `${D(x.doc.date).getDate()} ${MOISC[D(x.doc.date).getMonth()]} · ${x.doc.nage} ${x.doc.dist} m${x.doc.bassin?" (bassin "+x.doc.bassin+")":""} en ${fmtChrono(x.doc.temps)}`;
+function renderImport(){
+  const o=$("#importOut"); if(!importAn){ o.innerHTML=""; return; }
+  const a=importAn, ns=Object.keys(a.nouveaux.seances).length, np=Object.keys(a.nouveaux.pb).length;
+  const parts=[];
+  if(a.deja) parts.push(`${a.deja} déjà dans le carnet${a.differents?` (dont ${a.differents} modifiés ici depuis : gardés tels quels)`:""}`);
+  if(a.invalides) parts.push(`${a.invalides} illisibles, ignorés`);
+  o.innerHTML = `<p class="who">Fichier${a.exporte_le?" du "+esc(a.exporte_le.split("-").reverse().join("/")):""} : <b>${ns} séance${ns>1?"s":""} et ${np} temps nouveaux</b>${parts.length?". "+esc(parts.join(", ")):""}.</p>`
+    + (a.doublons.length ? `<p class="cap">Doublons probables, non importés sauf si tu le demandes :</p><ul>${a.doublons.map(x=>`<li>${esc(descImport(x))}</li>`).join("")}</ul>` : "")
+    + `<div class="btnrow">${ns+np?`<button class="save" type="button" data-act="impok">Importer ${ns+np} élément${ns+np>1?"s":""}</button>`:""}`
+    + (a.doublons.length?`<button class="ghost" type="button" data-act="impall">Importer aussi les doublons</button>`:"")
+    + `<button class="ghost" type="button" data-act="impcancel">${ns+np+a.doublons.length?"Annuler":"Fermer"}</button></div>`;
+}
+$("#importFile").addEventListener("change", async ev=>{
+  const f=ev.target.files[0]; ev.target.value=""; if(!f) return;
+  try{ importAn=store.analyserImport(JSON.parse(await f.text())); }
+  catch(e){ importAn=null; status(e instanceof SyntaxError ? "Ce fichier n'est pas un JSON lisible." : e.message); }
+  renderImport();
+});
+document.addEventListener("click", async ev=>{
+  const b=ev.target.closest("[data-act]"); if(!b) return; const a=b.dataset.act;
+  if(a==="export") exporterJSON();
+  if(a==="import") $("#importFile").click();
+  if(a==="impcancel"){ importAn=null; renderImport(); }
+  if(a==="impok"||a==="impall"){ const r=store.appliquerImport(importAn, a==="impall"); importAn=null; renderImport();
+    status(`${r.n} élément${r.n>1?"s":""} importé${r.n>1?"s":""}.`); render(); }
+});
 
 {
   const busy = () => addOpen || editId || pbOpen || pbEdit;

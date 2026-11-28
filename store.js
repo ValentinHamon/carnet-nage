@@ -9,6 +9,8 @@
 //   store.subscribe(coll, cb) -> cb(docs, origine) à chaque changement ; renvoie unsubscribe
 //   store.status, store.onStatus(cb), store.enAttente()
 //   store.auth.connexion(email, mdp), store.auth.creerCompte(email, mdp), store.auth.deconnexion(), store.auth.user()
+//   store.exporter() -> {exporte_le, source, seances, pb} (même format que carnet-donnees.json)
+//   store.analyserImport(json) -> {nouveaux, doublons, deja, differents, invalides} ; store.appliquerImport(analyse, avecDoublons)
 //   store.demarrer()
 (function(){
   "use strict";
@@ -146,6 +148,47 @@
   let pullT = null;
   const schedule = () => { clearTimeout(pullT); pullT = setTimeout(flush, 400); };
 
+  // ---- sauvegarde JSON (iOS peut vider le stockage d'une PWA : ce fichier reste indispensable)
+  const SPORTS = ["Natation","Course","Vélo","Force","Autre","Multi"], NAGES = ["Crawl","Brasse","Dos","Papillon","4 nages","Course"];
+  const isoJour = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  function exporter(){
+    return {exporte_le: isoJour(new Date()), source: "Carnet de nage (PWA)",
+      seances: JSON.parse(JSON.stringify(cache.seances)), pb: JSON.parse(JSON.stringify(cache.pb))};
+  }
+  const proche = (a, b, tol, rel) => (a == null || b == null) ? (a == null && b == null) : Math.abs(a - b) <= (rel ? tol * Math.max(a, b) : tol);
+  // règle du skill migrer-donnees : même date, même sport, distance à 5 % près, durée à 2 min près
+  const doublon = {
+    seances: (x, y) => x.date === y.date && x.sport === y.sport && proche(x.dist, y.dist, .05, true) && proche(x.duree, y.duree, 120),
+    pb: (x, y) => x.nage === y.nage && x.dist === y.dist && (x.bassin ?? null) === (y.bassin ?? null) && x.date === y.date && proche(x.temps, y.temps, .005)
+  };
+  const valide = {
+    seances: x => x && typeof x === "object" && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && SPORTS.includes(x.sport),
+    pb: x => x && typeof x === "object" && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && NAGES.includes(x.nage) && x.dist > 0 && x.temps > 0
+  };
+  function analyserImport(d){
+    if(!d || typeof d !== "object" || typeof d.seances !== "object" || typeof d.pb !== "object") throw new Error("Ce fichier n'est pas un export du Carnet de nage.");
+    const a = {exporte_le: d.exporte_le || null, nouveaux: {seances: {}, pb: {}}, doublons: [], deja: 0, differents: 0, invalides: 0};
+    for(const coll of COLLS) for(const [id, doc] of Object.entries(d[coll] || {})){
+      if(!valide[coll](doc)){ a.invalides++; continue; }
+      const ici = cache[coll][id];
+      if(ici){ a.deja++; if(JSON.stringify(ici) !== JSON.stringify(doc)) a.differents++; continue; }
+      const sim = Object.entries(cache[coll]).find(([, y]) => doublon[coll](doc, y));
+      if(sim) a.doublons.push({coll, id, doc, ressemble: sim[0]});
+      else a.nouveaux[coll][id] = doc;
+    }
+    return a;
+  }
+  function appliquerImport(a, avecDoublons){
+    const lot = {seances: {...a.nouveaux.seances}, pb: {...a.nouveaux.pb}};
+    if(avecDoublons) for(const x of a.doublons) lot[x.coll][x.id] = x.doc;
+    let n = 0;
+    for(const coll of COLLS){
+      for(const [id, doc] of Object.entries(lot[coll])){ if(cache[coll][id]) continue; cache[coll][id] = doc; enqueue(coll, id, "set"); n++; }
+      saveCache(coll); notify(coll, "local");
+    }
+    return {n, sync: flush()};
+  }
+
   // ---- connexion par e-mail + mot de passe (un lien e-mail s'ouvrirait dans Safari, pas dans la PWA installée)
   function setUser(u){
     const prev = user && user.id; user = u || null;
@@ -199,7 +242,7 @@
   }
 
   window.store = {
-    list, get, set, delete: del, subscribe, onStatus, enAttente, demarrer, auth,
+    list, get, set, delete: del, subscribe, onStatus, enAttente, demarrer, auth, exporter, analyserImport, appliquerImport,
     get status(){ return status; },
     _interne: {toRow, fromRow, COLS}
   };
