@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carnet de nage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Carnet">
+<meta name="theme-color" content="#EAF2F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A171F" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -160,6 +169,9 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .data .io{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
 .data .io ul{margin:6px 0 10px;padding-left:18px;font-size:14px}
 .data form.f{margin-top:8px}
+.maj{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;max-width:696px;margin:0 auto;
+  font:600 15px Barlow,sans-serif;background:var(--lane);color:var(--bg);border:0;border-radius:10px;padding:14px;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.maj[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -247,6 +259,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
     <div class="pbgrid" id="pbList"></div>
   </section>
 </div>
+<button class="maj" id="majBtn" type="button" hidden>Nouvelle version disponible : toucher pour mettre à jour</button>
 
 
 
@@ -844,6 +857,20 @@ document.addEventListener("click", async ev=>{
   store.subscribe("seances", renderData); store.subscribe("pb", renderData);
   store.onStatus(s=>{ if(s==="erreur") status("Synchronisation indisponible. Tes données restent sur cet appareil."); });
   store.demarrer(); renderData();
+}
+
+// ---- service worker : hors-ligne et mises à jour (jamais de rechargement forcé pendant une saisie)
+if("serviceWorker" in navigator){
+  let enAttenteSW=null, recharge=false;
+  const proposer = w => { enAttenteSW=w; $("#majBtn").hidden=false; };
+  $("#majBtn").addEventListener("click", ()=>{ if(enAttenteSW){ recharge=true; enAttenteSW.postMessage("SKIP_WAITING"); } });
+  navigator.serviceWorker.addEventListener("controllerchange", ()=>{ if(recharge) location.reload(); });
+  navigator.serviceWorker.register("sw.js").then(reg=>{
+    if(reg.waiting && navigator.serviceWorker.controller) proposer(reg.waiting);
+    reg.addEventListener("updatefound", ()=>{ const w=reg.installing;
+      w.addEventListener("statechange", ()=>{ if(w.state==="installed" && navigator.serviceWorker.controller) proposer(w); }); });
+    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") reg.update().catch(()=>{}); });
+  }).catch(e=>console.warn("[sw] enregistrement impossible", e));
 }
 </script>
 </body>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Carnet de nage : bassin vu de dessus, deux lignes d'eau et une vague. Plein cadre, sans transparence. -->
+  <rect width="512" height="512" fill="#0B4F74"/>
+  <g stroke-width="22" stroke-linecap="butt">
+    <line x1="0" y1="128" x2="512" y2="128" stroke="#EAF2F4" stroke-dasharray="44 20"/>
+    <line x1="0" y1="128" x2="512" y2="128" stroke="#D9483B" stroke-dasharray="20 44" stroke-dashoffset="-44"/>
+    <line x1="0" y1="384" x2="512" y2="384" stroke="#EAF2F4" stroke-dasharray="44 20"/>
+    <line x1="0" y1="384" x2="512" y2="384" stroke="#D9483B" stroke-dasharray="20 44" stroke-dashoffset="-44"/>
+  </g>
+  <path d="M86 268 q42 -44 84 0 t84 0 t84 0 t84 0" fill="none" stroke="#7CC3E6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
