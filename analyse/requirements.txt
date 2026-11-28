@@ -1,0 +1,5 @@
+# Seulement pour entraîner des modèles (pas pour l'app ni pour lire les données)
+numpy
+scikit-learn
+pandas
+jupyter

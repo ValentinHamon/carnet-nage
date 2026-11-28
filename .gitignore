@@ -7,3 +7,5 @@ playwright-report/
 __pycache__/
 .DS_Store
 tests/captures/
+analyse/.venv/
+.ipynb_checkpoints/

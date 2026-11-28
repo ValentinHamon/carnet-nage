@@ -12,10 +12,12 @@ const EXEMPLE = [
    c: {date: jour(5), sport: "Multi", dist: null, duree: 4800, effort: 8, nom: "Triathlon", titre: "", note: "", preset: "Triathlon", transitions: 240,
        segments: [{sport: "Natation", dist: 750, duree: 900}, {sport: "Vélo", dist: 20000, duree: 2400}, {sport: "Course", dist: 5000, duree: 1260}]},
    d: {date: jour(8), sport: "Force", dist: null, duree: 1800, effort: 4, titre: "", note: "", nom: ""},
-   e: {date: jour(12), sport: "Natation", dist: 1800, duree: 2700, effort: 7, titre: "", note: "", nom: ""}},
+   e: {date: jour(12), sport: "Natation", dist: 1800, duree: 2700, effort: 7, titre: "", note: "", nom: ""},
+   f: {date: jour(35), sport: "Natation", dist: 1500, duree: 2400, effort: 5, titre: "", note: "", nom: ""}},
   {p1: {nage: "Crawl", dist: 100, bassin: 25, temps: 96, date: jour(20), note: ""},
    p2: {nage: "Crawl", dist: 100, bassin: 25, temps: 90.5, date: jour(6), note: ""},
-   p3: {nage: "Crawl", dist: 400, bassin: 25, temps: 470, date: jour(10), note: ""}}
+   p3: {nage: "Crawl", dist: 400, bassin: 25, temps: 470, date: jour(10), note: ""},
+   p4: {nage: "Crawl", dist: 200, bassin: 25, temps: 222, date: jour(9), note: ""}}
 ];
 const UID = "00000000-0000-4000-8000-000000000001";
 
@@ -146,13 +148,19 @@ for(const colorScheme of ["light", "dark"]){
     const erreurs = surveiller(page);
     await page.goto("./");
     fs.mkdirSync(CAPTURES, {recursive: true});
-    for(const onglet of ["journal", "totaux", "records"]){
+    for(const onglet of ["journal", "totaux", "records", "predictions"]){
       await page.click(`#tab-${onglet}`);
       await page.waitForTimeout(150);
       const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
       expect(sw, `défilement horizontal dans ${onglet}`).toBeLessThanOrEqual(iw);
       await page.screenshot({path: `${CAPTURES}/${onglet}-${colorScheme}.png`, fullPage: true});
+      const [nw, nsw] = await page.locator("nav.tabs").evaluate(n => [n.clientWidth, n.scrollWidth]);
+      expect(nsw, "les 4 onglets tiennent sur une ligne").toBeLessThanOrEqual(nw);
     }
+    // carte 1500 m : Riegel depuis le 400 m (470 s), exposant 1,06
+    await page.click("#tab-predictions");
+    await expect(page.locator("#predList")).toContainText(Math.floor(470 * Math.pow(1500 / 400, 1.06) / 60) + ":");
+    await expect(page.locator("#predList")).toContainText("Allure CSS");
     expect(vraiesErreurs(erreurs, false)).toEqual([]);
     await context.close();
   });

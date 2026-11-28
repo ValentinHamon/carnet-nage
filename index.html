@@ -172,6 +172,11 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .maj{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;max-width:696px;margin:0 auto;
   font:600 15px Barlow,sans-serif;background:var(--lane);color:var(--bg);border:0;border-radius:10px;padding:14px;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 .maj[hidden]{display:none}
+.pred .best{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
+.pred .rng{font-size:14px;color:var(--ink);margin-top:4px}
+.pred .how{font-size:13px;color:var(--muted);margin-top:6px}
+.pred .warn{color:var(--rope);font-weight:600}
+.pred .miss{font-size:14px;color:var(--muted);margin-top:4px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -188,6 +193,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
     <button role="tab" id="tab-journal" aria-selected="true" aria-controls="view-journal">Journal</button>
     <button role="tab" id="tab-totaux" aria-selected="false" aria-controls="view-totaux">Totaux</button>
     <button role="tab" id="tab-records" aria-selected="false" aria-controls="view-records">Records</button>
+    <button role="tab" id="tab-predictions" aria-selected="false" aria-controls="view-predictions">Prédictions</button>
   </nav>
   <div class="status" id="status" role="status"></div>
 
@@ -258,6 +264,10 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
     <div id="pbAddWrap"></div>
     <div class="pbgrid" id="pbList"></div>
   </section>
+
+  <section id="view-predictions" role="tabpanel" aria-labelledby="tab-predictions" hidden>
+    <div id="predList"></div>
+  </section>
 </div>
 <button class="maj" id="majBtn" type="button" hidden>Nouvelle version disponible : toucher pour mettre à jour</button>
 
@@ -266,6 +276,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script src="predictions.js"></script>
 <script>
 const SPORTS = {Natation:"var(--swim)", Course:"var(--run)", "Vélo":"var(--bike)", Force:"var(--force)", Autre:"var(--other)", Multi:"var(--lane)"};
 const SPORT_LBL = {Multi:"Multisport"};
@@ -663,7 +674,37 @@ function pbSaved(id, obj){
   setTimeout(()=>{ pbNew=null; }, 4000);
 }
 
-function render(){ renderHeader(); renderJournal(); if(!$("#view-totaux").hidden) renderTotaux(); if(!$("#view-records").hidden) renderRecords(); }
+function render(){ renderHeader(); renderJournal(); if(!$("#view-totaux").hidden) renderTotaux(); if(!$("#view-records").hidden) renderRecords(); if(!$("#view-predictions").hidden) renderPredictions(); }
+
+// ---- prédictions (predictions.js ; formules du skill modele-prediction)
+const fmtMinSec = s => { s=Math.round(s); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+const dateCourte = s => `${D(s).getDate()} ${MOISC[D(s).getMonth()]}`;
+function renderPredictions(){
+  const P=window.predictions, cards=[];
+  const t=P.temps1500(pbs);
+  cards.push(`<article class="panel pred"><h2>1500 m crawl</h2>${t.ok ? `
+    <div class="best num">${fmtMinSec(t.valeur)}</div>
+    <div class="rng num">Fourchette : ${fmtMinSec(t.bas)} à ${fmtMinSec(t.haut)}</div>
+    <p class="how">Formule de Riegel à partir de ton ${pbName(t.base)} en ${fmtChrono(t.base.temps)} (bassin ${t.base.bassin} m, ${dateCourte(t.base.date)}). 1 record utilisé.
+    ${t.depuis400 ? "" : `<br>Estimation fragile : sans 400 m, on extrapole depuis ${t.base.dist} m. Note un 400 m pour la fiabiliser.`}</p>`
+    : `<p class="miss">Il manque ${esc(t.manque)}.</p>`}</article>`);
+  const c=P.css(pbs);
+  cards.push(`<article class="panel pred"><h2>Allure CSS</h2>${c.ok ? `
+    <div class="best num">${fmtPace(c.allure)} <span class="hint">/100 m</span></div>
+    <div class="rng num">Fourchette : ${fmtPace(c.bas)} à ${fmtPace(c.haut)} /100 m</div>
+    <p class="how">Vitesse critique : allure tenable longtemps, à peu près celle d'un 1500 m. Calculée avec ton 200 m (${fmtChrono(c.t200.temps)}) et ton 400 m (${fmtChrono(c.t400.temps)}) en bassin ${c.t200.bassin} m. 2 records utilisés.</p>`
+    : `<p class="miss">Il manque ${esc(c.manque)}.</p><p class="how">La vitesse critique se calcule avec un 200 m et un 400 m de même nage, dans le même bassin.</p>`}</article>`);
+  const r=P.ratioCharge(flat(), TODAY);
+  cards.push(`<article class="panel pred"><h2>Ratio de charge</h2>${r.ok ? `
+    <div class="best num">${fr(r.ratio,2)}</div>
+    <div class="rng num">Zone habituelle : 0,8 à 1,3${r.alerte?` · <span class="warn">Hausse rapide de la charge</span>`:""}</div>
+    <p class="how">Charge des 7 derniers jours (${fr(r.c7)}) comparée à la moyenne hebdomadaire des 4 dernières semaines (${fr(r.chronique)}). Charge d'une séance : effort × durée en minutes. ${r.n} séance${r.n>1?"s":""} utilisée${r.n>1?"s":""}${r.sansEffort?`, ${r.sansEffort} sans effort noté (non comptée${r.sansEffort>1?"s":""})`:""}.</p>`
+    : `<p class="miss">Il faut ${esc(r.manque)}.</p>`}</article>`);
+  for(const [nom,m] of Object.entries(P.modeles)) cards.push(`<article class="panel pred"><h2>${esc(m.titre||nom)}</h2>
+    <p class="how">Modèle entraîné le ${esc(m.entraine_le||"")} sur ${m.n_exemples} exemples · erreur moyenne ${fr(m.metriques.mae_test,1)} ${esc(m.unite||"")} (référence naïve : ${fr(m.metriques.mae_reference,1)}).</p></article>`);
+  $("#predList").innerHTML=cards.join("");
+}
+window.predictions.chargerModeles().then(()=>{ if(!$("#view-predictions").hidden) renderPredictions(); });
 
 // ---- events
 function initMulti(d){ if(d.sport==="Multi" && !(d.segments&&d.segments.length)){ d.segments=PRESETS.Triathlon.map(s=>({sport:s})); d.preset="Triathlon"; if(!d.nom) d.nom="Triathlon"; } return d; }
@@ -758,7 +799,7 @@ document.addEventListener("submit", ev=>{
     else { pbOpen=false; pbDraft={nage:obj.nage, dist:obj.dist, bassin:obj.bassin}; pbSaved(newId(),obj); }
   }
 });
-const tabs=["journal","totaux","records"];
+const tabs=["journal","totaux","records","predictions"];
 function showTab(t){ tabs.forEach(u=>{ $("#tab-"+u).setAttribute("aria-selected",u===t); $("#view-"+u).hidden=u!==t; });
   try{ localStorage.setItem("carnet-tab",t); }catch(e){} render(); }
 tabs.forEach(t=>$("#tab-"+t).addEventListener("click",()=>showTab(t)));
