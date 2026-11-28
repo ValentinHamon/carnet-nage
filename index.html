@@ -224,6 +224,9 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 
 
 
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
 <script>
 const SPORTS = {Natation:"var(--swim)", Course:"var(--run)", "Vélo":"var(--bike)", Force:"var(--force)", Autre:"var(--other)", Multi:"var(--lane)"};
 const SPORT_LBL = {Multi:"Multisport"};
@@ -234,7 +237,7 @@ const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août"
 const MOISC = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const JOURS = ["dim","lun","mar","mer","jeu","ven","sam"];
 const seances = {}, pbs = {};
-let db = null, addOpen = false, editId = null, pbOpen = false, confirmDel = null, chartSport = "Natation", newSport = "Natation";
+let addOpen = false, editId = null, pbOpen = false, confirmDel = null, chartSport = "Natation", newSport = "Natation";
 const $ = s => document.querySelector(s);
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const isoD = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -274,17 +277,16 @@ function flat(){ const out=[];
   } return out; }
 const multiTotal = x => (x.segments||[]).reduce((a,g)=>a+(g.duree||0),0) + (x.transitions||0);
 
-// ---- persistence
-function lsLoad(){ try{ Object.assign(seances, JSON.parse(localStorage.getItem("carnet-s")||"{}")); Object.assign(pbs, JSON.parse(localStorage.getItem("carnet-pb")||"{}")); }catch(e){} }
-function lsSave(){ try{ localStorage.setItem("carnet-s",JSON.stringify(seances)); localStorage.setItem("carnet-pb",JSON.stringify(pbs)); }catch(e){} }
+// ---- persistence (store.js : cache local, file hors ligne, Supabase)
+function lsLoad(){ Object.assign(seances, store.list("seances")); Object.assign(pbs, store.list("pb")); }
 let stT; function status(t){ $("#status").textContent=t; clearTimeout(stT); stT=setTimeout(()=>$("#status").textContent="",3000); }
 async function save(coll, id, obj){
   if(obj) (coll==="seances"?seances:pbs)[id]=obj; else delete (coll==="seances"?seances:pbs)[id];
-  lsSave(); render();
-  if(!db){ status("Enregistré sur cet appareil."); return; }
-  try{ obj ? await db.doc(coll+"/"+id).set({...obj, updated:new Date().toISOString()}) : await db.doc(coll+"/"+id).delete();
-       status(obj?"Enregistré.":"Supprimé."); }
-  catch(e){ status("Pas synchronisé ("+(e&&e.code||"erreur")+"). Gardé sur cet appareil."); }
+  render();
+  const r = await (obj ? store.set(coll,id,obj) : store.delete(coll,id));
+  if(r.ok) status(obj?"Enregistré.":"Supprimé.");
+  else if(r.why==="error") status("Pas synchronisé ("+(r.error&&r.error.code||"erreur")+"). Gardé sur cet appareil.");
+  else status("Enregistré sur cet appareil.");
 }
 
 // ---- totals
@@ -726,18 +728,18 @@ lsLoad();
 let startTab="journal"; try{ const t=localStorage.getItem("carnet-tab"); if(tabs.includes(t)) startTab=t; }catch(e){}
 showTab(startTab);
 
-(async()=>{
-  try{ db = await window.claude?.use?.("db"); }catch(e){ db=null; }
-  if(!db) return;
+{
   const busy = () => addOpen || editId || pbOpen || pbEdit;
-  const sync = (coll, store) => db.collection(coll).onSnapshot(snap=>{
-    for(const k of Object.keys(store)) delete store[k];
-    for(const d of snap.docs){ const x=d.data(); if(x){ const {updated,...rest}=x; store[d.id]=rest; } }
-    lsSave(); renderHeader();
+  const sync = (coll, local) => store.subscribe(coll, docs=>{
+    for(const k of Object.keys(local)) delete local[k];
+    Object.assign(local, docs);
+    renderHeader();
     if(!busy()) render(); else { if(!$("#view-totaux").hidden) renderTotaux(); }
-  }, ()=>status("Synchronisation indisponible. Tes données restent sur cet appareil."));
+  });
   sync("seances", seances); sync("pb", pbs);
-})();
+  store.onStatus(s=>{ if(s==="erreur") status("Synchronisation indisponible. Tes données restent sur cet appareil."); });
+  store.demarrer();
+}
 </script>
 </body>
 </html>
