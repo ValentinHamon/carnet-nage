@@ -80,6 +80,8 @@ form.f h2{grid-column:1/-1}
 .pb.new{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 35%,transparent)}
 .pb h3 .pill{font-family:Barlow,sans-serif;vertical-align:3px;margin-left:4px}
 .hint{font-size:12px;color:var(--muted)}
+.f label.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:44px;accent-color:var(--swim,#1C7FA6)}
+.f label.chk input{width:22px;height:22px;margin:0;flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}
 .seg button{font:600 14px Barlow,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--c,var(--lane));border-color:var(--c,var(--lane));color:var(--bg)}
@@ -385,6 +387,7 @@ function seanceForm(x, id){
     <details class="full det" ${x.titre?"":""}><summary>Détail de la séance${x.titre?" ✓":" (facultatif)"}</summary>
       <textarea id="f-tit-${id||"n"}" name="titre" rows="4" placeholder="Échauffement, séries, retour au calme…">${esc(x.titre||"")}</textarea></details>
     <label class="full">Note<textarea id="f-note-${id||"n"}" name="note" rows="2" placeholder="Sensations, temps de passage…">${esc(x.note||"")}</textarea></label>
+    <label class="full chk"><input type="checkbox" name="modele" value="1" ${x.modele?"checked":""}>Séance type : la proposer dans « Reprendre une séance »</label>
     <p class="hint full">Durée : 1h15, 1h, 45 min, 32 min 10 ou simplement 45 (minutes).${sp==="Natation"&&x.dist&&x.duree?` Allure séance : ${fmtPace(x.duree/x.dist*100)} /100 m, repos compris.`:""}</p>
     <div class="btnrow"><button class="save" type="submit">${id?"Enregistrer":"Ajouter"}</button>
       ${id?"":`<button class="ghost" type="submit" name="next" value="1">Ajouter et noter une autre</button>`}
@@ -421,16 +424,17 @@ function nextAfterLast(){ const ds=Object.values(seances).map(x=>x.date).filter(
 function modeles(){
   const seen=new Map();
   Object.values(seances).sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{
-    const label = (x.nom||"").trim(); if(!label) return;
+    if(!x.modele) return; // seules les séances cochées « Séance type » sont proposées
+    const label = (x.nom||"").trim() || (x.dist ? distLabel(x) : x.sport);
     const k=x.sport+"|"+label.toLowerCase(); if(!seen.has(k)) seen.set(k,{...x, n:1}); else seen.get(k).n++;
   });
   return [...seen.values()];
 }
 function reprendreSelect(){
-  const m=modeles(); if(!m.length) return "";
+  const m=modeles(); if(!m.length) return `<p class="hint full">Pour retrouver une séance ici, coche « Séance type » quand tu la notes ou la modifies.</p>`;
   return `<label class="full">Reprendre une séance déjà faite<select id="f-rep" data-act-change="reprendre">
     <option value="">Choisir…</option>
-    ${m.map((x,i)=>`<option value="${i}">${esc(x.nom)} · ${x.sport==="Multi"?(x.segments||[]).map(g=>g.dist?distLabel(g):g.sport).join(" + "):x.dist?distLabel(x):x.sport}${x.n>1?` · ${x.n} fois`:""}</option>`).join("")}
+    ${m.map((x,i)=>`<option value="${i}">${esc(x.nom||x.sport)} · ${x.sport==="Multi"?(x.segments||[]).map(g=>g.dist?distLabel(g):g.sport).join(" + "):x.dist?distLabel(x):x.sport}</option>`).join("")}
   </select></label>`;
 }
 function renderJournal(){
@@ -712,6 +716,7 @@ window.predictions.chargerModeles().then(()=>{ if(!$("#view-predictions").hidden
 function initMulti(d){ if(d.sport==="Multi" && !(d.segments&&d.segments.length)){ d.segments=PRESETS.Triathlon.map(s=>({sport:s})); d.preset="Triathlon"; if(!d.nom) d.nom="Triathlon"; } return d; }
 function readDraft(form, base){ const fd=new FormData(form), o={...base};
   for(const k of ["date","titre","note","nom"]) if(fd.has(k)) o[k]=fd.get(k);
+  if(form.elements.modele) o.modele = !!form.elements.modele.checked;
   if(fd.has("effort")) o.effort = fd.get("effort") ? +fd.get("effort") : null;
   if(fd.has("dist")) o.distTxt=fd.get("dist"); if(fd.has("duree")) o.dureeTxt=fd.get("duree");
   if(fd.has("seg-sport-0")||o.sport==="Multi"){ o.segments=readSegs(form); if(fd.has("transitions")) o.transTxt=fd.get("transitions"); }
@@ -766,7 +771,7 @@ document.addEventListener("change", ev=>{
   if(t.id==="f-rep" && t.value!==""){ const x=modeles()[+t.value], f=t.closest("form"), keep=readDraft(f,draft);
     draft={sport:x.sport, date:keep.date, nom:x.nom, titre:x.titre||"", dist:x.dist, duree:null, effort:keep.effort, note:"",
       segments: x.segments ? x.segments.map(g=>({sport:g.sport, dist:g.dist})) : undefined};
-    newSport=x.sport; renderJournal(); $("#f-dur-n")?.focus(); status(`« ${x.nom} » repris : ajoute la durée et l'effort.`); return; } if(t.name!=="date") return; const f=t.closest("form");
+    newSport=x.sport; renderJournal(); $("#f-dur-n")?.focus(); status(`« ${x.nom||x.sport} » repris : ajoute la durée et l'effort.`); return; } if(t.name!=="date") return; const f=t.closest("form");
   f.querySelectorAll("[data-act=qdate]").forEach(x=>x.setAttribute("aria-pressed", (x.dataset.d||daysAgo(+x.dataset.v))===t.value));
 });
 document.addEventListener("submit", ev=>{
@@ -789,6 +794,7 @@ document.addEventListener("submit", ev=>{
     if(dist!=null && isKm(sport)) dist=Math.round(dist*1000);
     const obj={date:fd.get("date")||TODAY, sport, dist, duree:dur, effort: fd.get("effort") ? +fd.get("effort") : null,
       nom:(fd.get("nom")||"").trim(), titre:(fd.get("titre")||"").trim(), note:(fd.get("note")||"").trim(),
+      ...(fd.get("modele") ? {modele:true} : {}),
       ...(sport==="Multi" ? {segments, transitions, preset: base.preset||null} : {}),
       created: id ? (seances[id].created||new Date().toISOString()) : new Date().toISOString()};
     if(id){ editId=null; save("seances",id,obj); }

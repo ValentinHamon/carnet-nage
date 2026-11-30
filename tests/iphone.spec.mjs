@@ -205,6 +205,43 @@ test("« Refaire aujourd'hui » préremplit une nouvelle séance sans toucher l'
   expect(vraiesErreurs(erreurs, false)).toEqual([]);
 });
 
+test("« Reprendre une séance » ne propose que les séances types cochées", async ({page, context}) => {
+  await fauxSupabase(context, {connecte: false});
+  await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, EXEMPLE);
+  const erreurs = surveiller(page);
+  await page.goto("./");
+  const add = page.locator("#addWrap form[data-form=seance]");
+
+  // aucune séance cochée : pas de menu, seulement l'explication (« Triathlon » a un nom mais n'est pas cochée)
+  await page.click("[data-act=nopen]");
+  await expect(page.locator("#f-rep")).toHaveCount(0);
+  await expect(add).toContainText("coche « Séance type »");
+  await page.click("[data-act=ncancel]");
+
+  // Valentin coche « Séance type » sur la séance a et la nomme
+  await page.click("[data-act=eopen][data-id=a]");
+  const ed = page.locator("#journal form[data-id=a]");
+  await ed.locator("[name=nom]").fill("Pyramide 2200");
+  await ed.locator("[name=modele]").check();
+  await ed.locator("button[type=submit]").first().click();
+  expect((await page.evaluate(() => store.get("seances", "a"))).modele).toBe(true);
+
+  // le menu ne propose qu'elle ; on la reprend en ajoutant 200 m
+  await page.click("[data-act=nopen]");
+  await expect(page.locator("#f-rep option")).toHaveCount(2);
+  await page.selectOption("#f-rep", "0");
+  await expect(add.locator("[name=dist]")).toHaveValue("2200");
+  await expect(add.locator("[name=modele]")).not.toBeChecked();
+  await add.locator("[name=dist]").fill("2400");
+  await add.locator("[name=duree]").fill("1h");
+  await add.locator("button[type=submit]").first().click();
+  const tout = await page.evaluate(() => store.list("seances"));
+  const nouvelle = Object.entries(tout).find(([id]) => !(id in EXEMPLE[0]))[1];
+  expect([nouvelle.nom, nouvelle.dist, nouvelle.duree, nouvelle.modele]).toEqual(["Pyramide 2200", 2400, 3600, undefined]);
+  expect(tout.a.dist).toBe(2200);   // la séance type reste intacte
+  expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
 test("manifeste et balises d'installation", async ({page, request}) => {
   const m = await (await request.get("manifest.webmanifest")).json();
   expect(m.name).toBeTruthy();

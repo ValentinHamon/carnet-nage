@@ -17,6 +17,16 @@ Elle s'utilise presque uniquement sur iPhone, depuis l'écran d'accueil. Interfa
 - Avant toute modification du schéma ou toute migration : faire un export JSON complet, puis
   utiliser le skill `migrer-donnees`.
 
+## Objectif (fixé le 30/11/2026)
+- Premier chiffre : nager 1500 m en moins de 30 min (allure moyenne sous 2:00 /100 m), sans date.
+- Cap à plus long terme : un triathlon au CEPSUM (Université de Montréal) : piscine et piste de course
+  sur place, mais pas encore de vélo avec une distance mesurable.
+- Une nouvelle fonction doit accélérer la saisie ou servir cet objectif.
+
+## Séances types
+- Un champ `modele` (booléen, rangé dans `extra`) marque les séances que Valentin coche « Séance type ».
+  Seules celles-ci sont proposées dans « Reprendre une séance ». Ne jamais les déduire automatiquement.
+
 ## Règles
 - JS vanilla, sans framework. Toute nouvelle dépendance doit être justifiée.
 - À chaque déploiement, incrémenter la version du cache du service worker (skill `deployer`).

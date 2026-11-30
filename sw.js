@@ -1,6 +1,6 @@
 // Service worker du Carnet de nage.
 // À chaque déploiement, incrémenter CACHE_VERSION (skill deployer), sinon l'iPhone garde l'ancienne version.
-const CACHE_VERSION = "carnet-v20261128-4";
+const CACHE_VERSION = "carnet-v20261130-1";
 
 // Ce qu'il faut pour ouvrir l'app hors ligne
 const PRECACHE = [
