@@ -289,6 +289,14 @@ test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", asy
   await page.goto("./");
   await page.click("#tab-predictions");
   const c = page.locator("#predList .pred.obj");
+  // bande du haut : 1500 x 1800 / 1908 = 1415 m à 30:00 (arrondi à 5 m), et le prochain test
+  const g = page.locator("#goal");
+  await expect(g).toContainText("31:48estimé1:48 à gagner");
+  await expect(g).toContainText("À 30:00, tu en serais à 1 415 m sur 1 500.");
+  await expect(g).toContainText("Prochain test : un 400 m chronométré");
+  // le détail est replié : seuls l'écart, la date et le prochain test sont visibles
+  await expect(c.locator("details.how-det")).not.toHaveAttribute("open", "");
+  await expect(c.getByText("Riegel (ton 400 m)")).toBeHidden();
   // 400 m en 7:50 : T_1500 = 470 x (1500 / 400) ^ 1,06 = 1908 s (31:48), soit 1:48 à gagner sur 30:00
   await expect(c.locator(".best")).toHaveText("1:48à gagner");
   await expect(c).toContainText("Estimé 31:48");
@@ -306,6 +314,7 @@ test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", asy
   await expect(c.locator("svg.chart")).toHaveCount(1);
   await expect(c.locator("svg.chart circle")).toHaveCount(2);
   // date probable : 2 tests de 400 m à 10 jours d'écart ne suffisent pas (il en faut 14)
+  await expect(c.locator(".rep li", {hasText: "Date probable"})).toContainText("Il faut un 2ᵉ test");
   await expect(c).toContainText("Date probable : il faut un deuxième 400 m crawl chronométré en bassin 25 m");
   // un 400 m plus ancien (8:10 il y a 24 jours) : 3 tests sur 24 jours, progression mesurée
   await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 24); const p = n => String(n).padStart(2, "0");

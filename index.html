@@ -45,11 +45,23 @@ h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing
 .num{font-variant-numeric:tabular-nums}
 .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
 header.top{display:grid;gap:4px;padding-bottom:12px}
-.hero{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.hero .big{font:700 52px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
-.hero .unit{font:600 22px "Barlow Condensed",sans-serif;color:var(--lane)}
-.hero .lbl{color:var(--muted);font-size:14px}
-.lane{height:10px;border-radius:5px;background:repeating-linear-gradient(90deg,var(--lane-soft) 0 22px,color-mix(in srgb,var(--rope) 45%,var(--lane-soft)) 22px 26px);margin-top:6px}
+/* bande Objectif : le bassin fait 1500 m, un repère tous les 100 m (décalé de 2 px : pas de repère au bord droit) */
+.goal{display:grid;gap:6px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:8px;color:inherit;font:inherit;cursor:pointer}
+.goal .row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.goal .big{font:700 44px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
+.goal .vs{color:var(--muted);font-size:14px}
+.goal .tag{margin-left:auto;font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.03em;color:var(--lane);background:var(--lane-soft);border-radius:999px;padding:2px 10px}
+.goal .tag.ok{color:var(--surface);background:var(--run)}
+.goal .pool{position:relative;height:14px;border-radius:7px;background:var(--lane-soft);overflow:hidden}
+.goal .pool i{position:absolute;inset:0 auto 0 0;background:var(--lane);border-radius:7px 0 0 7px}
+.goal .pool::after{content:"";position:absolute;inset:0 -2px 0 0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/15 - 2px),color-mix(in srgb,var(--rope) 70%,transparent) calc(100%/15 - 2px) calc(100%/15))}
+.goal .sub{font-size:13px;color:var(--muted)}
+.goal .act{font-size:14px;color:var(--ink)}
+.goal .act b{color:var(--lane)}
+.pred details.how-det{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.pred details.how-det>summary{cursor:pointer;color:var(--lane);font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center}
+.kpis.tot{margin-top:10px}
+.kpis.tot .kpi:first-child{grid-column:1/-1}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
 @media(min-width:560px){.kpis{grid-template-columns:repeat(4,1fr)}}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
@@ -198,9 +210,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 <div class="wrap">
   <header class="top">
     <div class="eyebrow">Carnet de nage · Valentin</div>
-    <div class="hero"><span class="big num" id="heroV">0</span><span class="unit">km</span><span class="lbl">nagés au total</span></div>
-    <div class="lane" aria-hidden="true"></div>
-    <div class="kpis num" id="kpis"></div>
+    <button type="button" class="goal" id="goal" aria-label="Objectif 1500 m : voir le détail dans Prédictions"></button>
   </header>
 
   <nav class="tabs" role="tablist">
@@ -218,6 +228,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
   </section>
 
   <section id="view-totaux" role="tabpanel" aria-labelledby="tab-totaux" hidden>
+    <div class="kpis tot num" id="kpis"></div>
     <div class="panel">
       <h2>Calendrier</h2>
       <p class="cap" id="heatCap">Chaque case est un jour. Touche une case pour voir le détail.</p>
@@ -361,10 +372,11 @@ function sum(list, sport){ return list.filter(x=>x.sport===sport).reduce((a,x)=>
 function renderHeader(){
   const all=flat(), ws=weekStart(TODAY), ms=TODAY.slice(0,7);
   const swimTot=sum(all,"Natation");
-  $("#heroV").textContent = fr(swimTot/1000, 1);
+  renderGoal();
   const wk=all.filter(x=>x.date>=ws), mo=all.filter(x=>x.date.startsWith(ms));
   const runTot=sum(all,"Course"), bikeTot=sum(all,"Vélo");
   $("#kpis").innerHTML = [
+    [`<span id="heroV">${fr(swimTot/1000, 1)}</span> km`,"Nage au total"],
     [fr(sum(wk,"Natation"))+" m","Nage cette semaine"],
     [fr(sum(mo,"Natation")/1000,1)+" km","Nage en "+MOIS[+ms.slice(5)-1]],
     bikeTot ? [`${fr(runTot/1000,1)} · ${fr(bikeTot/1000,0)} km`,"Course · vélo au total"] : [runTot? fr(runTot/1000,1)+" km":"–","Course au total"],
@@ -766,44 +778,68 @@ function courbeObjectif(hist, cible){
 // Date probable (predictions.date1500) : jours = (T_1500 estimé - cible) / progression, progression mesurée sur les tests de même distance
 const dateAn = s => dateCourte(s) + (D(s).getFullYear()!==D(TODAY).getFullYear() ? ` ${D(s).getFullYear()}` : "");
 function datePrevue(q){
-  if(!q.n) return "";   // pas d'estimation du tout : la carte dit déjà ce qui manque
+  if(!q.n || q.etat==="atteint") return null;   // pas d'estimation (la carte dit ce qui manque) ou déjà atteint
   const tests = `${q.n} test${q.n>1?"s":""} de ${q.base.dist} m`;
-  if(!q.ok) return `<p class="how"><b>Date probable</b> : il faut ${esc(q.manque)}${q.des>TODAY?` (à partir du ${dateAn(q.des)})`:""} pour mesurer ta vitesse de progression.</p>`;
-  if(q.etat==="atteint") return "";
+  if(!q.ok) return {val: `Il faut un 2ᵉ test`, det: `Date probable : il faut ${esc(q.manque)}${q.des>TODAY?` (à partir du ${dateAn(q.des)})`:""} pour mesurer ta vitesse de progression.`};
   const rythme = `${Math.round(q.progression)} s par semaine${q.erreur?` (± ${Math.round(q.erreur)})`:""} sur ton 1500 m estimé, d'après ${tests} (${dateCourte(q.premier)} au ${dateCourte(q.dernier)})`;
-  let val, det;
-  if(q.etat==="stagne"){ val="—"; det=`Pas de progression mesurée entre tes ${tests} (${dateCourte(q.premier)} au ${dateCourte(q.dernier)}).`; }
-  else if(q.etat==="lointain"){ val="Plus d'un an"; det=`Au rythme actuel : ${rythme}.`; }
-  else {
-    val = q.date===TODAY ? "Dès maintenant" : `Vers le ${dateAn(q.date)}`;
-    const f = q.tot===q.tard ? "" : `Fourchette : entre ${q.tot===TODAY?"aujourd'hui":`le ${dateAn(q.tot)}`} et ${q.tard?`le ${dateAn(q.tard)}`:"dans plus d'un an"}. `;
-    det = `${f}Progression : ${rythme}. Suppose que le rythme reste le même : en général, il ralentit.`;
-  }
-  return `<ul class="rep num"><li><span><b>Date probable</b></span><span>${val}</span></li></ul><p class="how">${det}</p>`;
+  if(q.etat==="stagne") return {val: "Pas de progression", det: `Pas de progression mesurée entre tes ${tests} (${dateCourte(q.premier)} au ${dateCourte(q.dernier)}).`};
+  if(q.etat==="lointain") return {val: "Plus d'un an", det: `Au rythme actuel : ${rythme}.`};
+  const f = q.tot===q.tard ? "" : `Fourchette : entre ${q.tot===TODAY?"aujourd'hui":`le ${dateAn(q.tot)}`} et ${q.tard?`le ${dateAn(q.tard)}`:"dans plus d'un an"}. `;
+  return {val: q.date===TODAY ? "Dès maintenant" : `Vers le ${dateAn(q.date)}`, det: `${f}Progression : ${rythme}. Suppose que le rythme reste le même : en général, il ralentit.`};
+}
+// État de l'objectif partagé par la bande du haut et la carte : estimation, date probable, prochain test
+function etatObjectif(){
+  const P=window.predictions, o=P.objectif1500(pbs, OBJECTIF_1500), q=P.date1500(pbs, OBJECTIF_1500, TODAY);
+  let test;
+  if(!o.ok) test={court: "un 400 m crawl chronométré", long: `Prochain test : un 400 m crawl chronométré. Il donne une première estimation de ton 1500 m.`};
+  else if(!o.estimation.depuis400) test={court: `un 400 m crawl chronométré en bassin ${o.bassin} m`, long: `Prochain test : un 400 m crawl chronométré en bassin ${o.bassin} m. Il fiabilise l'estimation et donne ta vitesse critique (CSS).`};
+  else if(o.etat==="atteint") test={court: "un vrai 1500 m, pour le confirmer", long: "Prochain test : un vrai 1500 m, pour confirmer."};
+  else if(o.etat==="portee") test={court: "le 1500 m lui-même", long: "Prochain test : le 1500 m lui-même. L'objectif est déjà dans ta fourchette."};
+  else { const plusTard = q.des && q.des>TODAY;
+    test={court: `un 400 m chronométré${plusTard?`, à partir du ${dateAn(q.des)}`:""}`, long: `Prochain test : refaire un 400 m${plusTard?` à partir du ${dateAn(q.des)}`:""} pour mesurer le chemin parcouru.`}; }
+  return {o, q, date: datePrevue(q), test};
+}
+// Bande du haut : où en est l'objectif. Le bassin fait 1500 m ; la barre montre où tu serais quand le chrono affiche 30:00
+//   distance à 30:00 = 1500 x temps cible / T_1500 estimé
+function renderGoal(){
+  const g=$("#goal"); if(!g) return;
+  const {o, q, date, test} = etatObjectif();
+  const tete = `<span class="eyebrow">Objectif · 1500 m en moins de ${fmtMinSec(OBJECTIF_1500)}</span>`;
+  const act = `<span class="act">Prochain test : <b>${esc(test.court)}</b></span>`;
+  if(!o.ok){ g.innerHTML = `${tete}<span class="row"><span class="big num">—</span><span class="vs">pas encore d'estimation</span></span><span class="pool" aria-hidden="true"></span>${act}`; return; }
+  const t=o.estimation, d=Math.min(1500, 1500*OBJECTIF_1500/t.valeur);
+  const tag = o.etat==="atteint" ? `<span class="tag ok">Atteint</span>` : o.ecart>0 ? `<span class="tag num">${fmtMinSec(o.ecart)} à gagner</span>` : `<span class="tag">À portée</span>`;
+  const sub = t.valeur<=OBJECTIF_1500 ? `À ton allure estimée, tu finis avant ${fmtMinSec(OBJECTIF_1500)}.`
+    : `À ${fmtMinSec(OBJECTIF_1500)}, tu en serais à ${fr(Math.floor(d/5)*5)} m sur 1 500.`;
+  g.innerHTML = `${tete}<span class="row"><span class="big num">${fmtMinSec(t.valeur)}</span><span class="vs">estimé</span>${tag}</span>
+    <span class="pool" aria-hidden="true"><i style="width:${(100*d/1500).toFixed(1)}%"></i></span>
+    <span class="sub num">${sub}${date&&q.ok?` Date probable : ${date.val.charAt(0).toLowerCase()+date.val.slice(1)}.`:""}</span>${act}`;
 }
 function carteObjectif(P){
-  const o=P.objectif1500(pbs, OBJECTIF_1500), hist=P.historique1500(pbs);
+  const {o, date, test} = etatObjectif(), hist=P.historique1500(pbs);
   const reperes=`<ul class="rep num">${o.reperes.map(r=>`<li><span>${r.dist} m en ${fmtMinSec(r.cible)}</span><span class="hint">${r.record?`ton record : ${fmtChrono(r.record.temps)}${r.record.temps<=r.cible?" ✓":""}`:"pas encore de record"}</span></li>`).join("")}</ul>`;
   const titre=`<h2>Objectif : 1500 m en moins de ${fmtMinSec(OBJECTIF_1500)}</h2>`;
   if(!o.ok) return `<article class="panel pred obj">${titre}<p class="miss">Il manque ${esc(o.manque)} pour estimer ton 1500 m.</p>
+    <p class="next">${test.long}</p>
     <p class="how">Allure à tenir : ${fmtPace(o.allureCible)} /100 m. Records qui correspondent à l'objectif (bassin&nbsp;${o.reperes[0].record?.bassin||25}&nbsp;m) :</p>${reperes}</article>`;
   const t=o.estimation, c=P.css(pbs), cssOk=c.ok && c.t200.bassin===o.bassin;
   // Deux estimations côte à côte : Riegel (T_1500 = T_d x (1500/d)^1,06) et CSS (T_1500 ≈ allure CSS x 15)
   const deux = cssOk ? `<ul class="rep num"><li><span>Riegel (ton ${t.base.dist} m)</span><span>${fmtMinSec(t.valeur)}</span></li><li><span>Vitesse critique (${fmtPace(c.allure)} /100 m × 15)</span><span>${fmtMinSec(c.allure*15)}</span></li></ul>` : "";
-  const quand = datePrevue(P.date1500(pbs, OBJECTIF_1500, TODAY));
-  const test = !t.depuis400
-    ? `Prochain test : un 400 m crawl chronométré en bassin ${o.bassin} m. Il fiabilise l'estimation et donne ta vitesse critique (CSS).`
-    : o.etat==="loin" ? `Prochain test : refaire un 400 m dans quelques semaines pour mesurer le chemin parcouru.` : `Prochain test : le 1500 m lui-même, pour confirmer.`;
+  // visible : l'écart, la date probable et le prochain test ; le reste se déplie
   return `<article class="panel pred obj">${titre}
     <div class="best num${o.etat==="atteint"?" ok":""}">${o.etat==="atteint" ? "Atteint" : o.ecart>0 ? `${fmtMinSec(o.ecart)}<span class="lbl2">à gagner</span>` : `À portée`}</div>
     <div class="rng num">Estimé ${fmtMinSec(t.valeur)} (fourchette ${fmtMinSec(t.bas)} à ${fmtMinSec(t.haut)})${o.etat==="portee"?" · objectif dans la fourchette":""}</div>
-    ${deux}
-    ${quand}
-    <p class="how num">Allure à tenir : <b>${fmtPace(o.allureCible)} /100 m</b>. Allure estimée aujourd'hui : ${fmtPace(o.allureEstimee)} /100 m${o.gainPar100>0?`, soit ${Math.round(o.gainPar100)} s de moins par 100 m`:""}.</p>
-    <p class="how">Records qui correspondent à ${fmtMinSec(OBJECTIF_1500)} sur 1500 m (bassin&nbsp;${o.bassin}&nbsp;m) :</p>${reperes}
-    ${hist.length>1 ? courbeObjectif(hist, OBJECTIF_1500) : `<p class="how">La courbe de ton estimation apparaîtra au prochain record de 200 m ou plus.</p>`}
-    <p class="next">${test}</p>
-    <p class="how">Formule de Riegel (exposant 1,06, fourchette 1,04 à 1,08) à partir de ton ${pbName(t.base)} en ${fmtChrono(t.base.temps)} (${dateCourte(t.base.date)}) · ${t.n} record utilisé.${cssOk?` Vitesse critique : CSS = (400 − 200) / (T_400 − T_200), avec ton 200 m (${fmtChrono(c.t200.temps)}) et ton 400 m (${fmtChrono(c.t400.temps)}) ; 1500 m ≈ allure CSS × 15.`:""}</p>
+    <p class="how num">Allure à tenir : <b>${fmtPace(o.allureCible)} /100 m</b> (estimée aujourd'hui : ${fmtPace(o.allureEstimee)}).</p>
+    ${date?`<ul class="rep num"><li><span><b>Date probable</b></span><span>${date.val}</span></li></ul>`:""}
+    <p class="next">${test.long}</p>
+    <details class="how-det"><summary>Comment c'est calculé</summary>
+      ${date?`<p class="how">${date.det}</p>`:""}
+      ${deux}
+      ${o.gainPar100>0?`<p class="how num">Il te faut ${Math.round(o.gainPar100)} s de moins par 100 m.</p>`:""}
+      <p class="how">Records qui correspondent à ${fmtMinSec(OBJECTIF_1500)} sur 1500 m (bassin&nbsp;${o.bassin}&nbsp;m) :</p>${reperes}
+      ${hist.length>1 ? courbeObjectif(hist, OBJECTIF_1500) : `<p class="how">La courbe de ton estimation apparaîtra au prochain record de 200 m ou plus.</p>`}
+      <p class="how">Formule de Riegel (exposant 1,06, fourchette 1,04 à 1,08) à partir de ton ${pbName(t.base)} en ${fmtChrono(t.base.temps)} (${dateCourte(t.base.date)}) · ${t.n} record utilisé.${cssOk?` Vitesse critique : CSS = (400 − 200) / (T_400 − T_200), avec ton 200 m (${fmtChrono(c.t200.temps)}) et ton 400 m (${fmtChrono(c.t400.temps)}) ; 1500 m ≈ allure CSS × 15.`:""}</p>
+    </details>
   </article>`;
 }
 function renderPredictions(){
@@ -953,6 +989,7 @@ const tabs=["journal","totaux","records","predictions"];
 function showTab(t){ tabs.forEach(u=>{ $("#tab-"+u).setAttribute("aria-selected",u===t); $("#view-"+u).hidden=u!==t; });
   try{ localStorage.setItem("carnet-tab",t); }catch(e){} render(); }
 tabs.forEach(t=>$("#tab-"+t).addEventListener("click",()=>showTab(t)));
+$("#goal").addEventListener("click",()=>{ showTab("predictions"); $("#tab-predictions").scrollIntoView({block:"start"}); });
 
 lsLoad();
 let startTab="journal"; try{ const t=localStorage.getItem("carnet-tab"); if(tabs.includes(t)) startTab=t; }catch(e){}
