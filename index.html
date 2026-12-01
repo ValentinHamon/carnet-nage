@@ -186,6 +186,11 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .pred .how{font-size:13px;color:var(--muted);margin-top:6px}
 .pred .warn{color:var(--rope);font-weight:600}
 .pred .miss{font-size:14px;color:var(--muted);margin-top:4px}
+.pred.obj .best.ok{color:var(--run)}
+.pred .lbl2{font-size:13px;color:var(--muted);margin-left:6px;font-family:Barlow,sans-serif;font-weight:500}
+.pred .rep{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.pred .rep li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:4px}
+.pred .next{margin-top:10px;font-size:14px;background:var(--lane-soft);border-radius:8px;padding:8px 10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -734,8 +739,51 @@ function render(){ renderHeader(); renderJournal(); if(!$("#view-totaux").hidden
 // ---- prédictions (predictions.js ; formules du skill modele-prediction)
 const fmtMinSec = s => { s=Math.round(s); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
 const dateCourte = s => `${D(s).getDate()} ${MOISC[D(s).getMonth()]}`;
+// Objectif fixé par Valentin le 30/11/2026 (CLAUDE.md) : 1500 m crawl en moins de 30 min
+const OBJECTIF_1500 = 1800;
+function courbeObjectif(hist, cible){
+  const W=340, H=170, p={l:44, r:16, t:14, b:26};
+  const vs=hist.flatMap(h=>[h.bas,h.haut]).concat(cible);
+  const lo=Math.floor((Math.min(...vs)-30)/60)*60, hi=Math.ceil((Math.max(...vs)+30)/60)*60;
+  const t0=D(hist[0].date).getTime(), t1=Math.max(D(TODAY).getTime(), t0+86400000);
+  const X=t=> p.l+(W-p.l-p.r)*(t-t0)/(t1-t0), Y=v=> p.t+(H-p.t-p.b)*(hi-v)/(hi-lo);
+  let s=""; const pas=Math.max(60, Math.ceil((hi-lo)/4/60)*60);
+  for(let v=lo; v<=hi; v+=pas) s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end">${fmtMinSec(v)}</text>`;
+  // estimation en escalier : elle ne change qu'à un nouveau record, puis reste valable jusqu'à aujourd'hui
+  const pts=hist.map(h=>({x:X(D(h.date).getTime()), h}));
+  let haut="", bas="", ligne="";
+  pts.forEach((q,i)=>{ const x2 = i<pts.length-1 ? pts[i+1].x : X(t1);
+    haut+=`${i?"L":"M"}${q.x},${Y(q.h.haut)} L${x2},${Y(q.h.haut)} `; ligne+=`${i?"L":"M"}${q.x},${Y(q.h.valeur)} L${x2},${Y(q.h.valeur)} `; });
+  for(let i=pts.length-1;i>=0;i--){ const x2 = i<pts.length-1 ? pts[i+1].x : X(t1); bas+=`L${x2},${Y(pts[i].h.bas)} L${pts[i].x},${Y(pts[i].h.bas)} `; }
+  s+=`<path d="${haut}${bas}Z" fill="var(--lane-soft)" opacity=".8"/>`;
+  s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(cible)}" y2="${Y(cible)}" stroke="var(--run)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  s+=`<text x="${p.l+4}" y="${Y(cible)+16}" text-anchor="start" style="fill:var(--run)">objectif ${fmtMinSec(cible)}</text>`;
+  s+=`<path d="${ligne}" fill="none" stroke="var(--lane)" stroke-width="2"/>`;
+  pts.forEach((q,i)=>{ s+=`<circle cx="${q.x}" cy="${Y(q.h.valeur)}" r="${i===pts.length-1?4.5:3.5}" fill="var(--lane)"/>`; });
+  s+=`<text x="${p.l}" y="${H-8}" text-anchor="start">${dateCourte(hist[0].date)}</text><text x="${W-p.r}" y="${H-8}" text-anchor="end">aujourd'hui</text>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temps estimé sur 1500 m au fil des records, comparé à l'objectif de ${fmtMinSec(cible)}">${s}</svg>`;
+}
+function carteObjectif(P){
+  const o=P.objectif1500(pbs, OBJECTIF_1500), hist=P.historique1500(pbs);
+  const reperes=`<ul class="rep num">${o.reperes.map(r=>`<li><span>${r.dist} m en ${fmtMinSec(r.cible)}</span><span class="hint">${r.record?`ton record : ${fmtChrono(r.record.temps)}${r.record.temps<=r.cible?" ✓":""}`:"pas encore de record"}</span></li>`).join("")}</ul>`;
+  const titre=`<h2>Objectif : 1500 m en moins de ${fmtMinSec(OBJECTIF_1500)}</h2>`;
+  if(!o.ok) return `<article class="panel pred obj">${titre}<p class="miss">Il manque ${esc(o.manque)} pour estimer ton 1500 m.</p>
+    <p class="how">Allure à tenir : ${fmtPace(o.allureCible)} /100 m. Records qui correspondent à l'objectif (bassin&nbsp;${o.reperes[0].record?.bassin||25}&nbsp;m) :</p>${reperes}</article>`;
+  const t=o.estimation, test = !t.depuis400
+    ? `Prochain test : un 400 m crawl chronométré en bassin ${o.bassin} m. Il fiabilise l'estimation et donne ta vitesse critique (CSS).`
+    : o.etat==="loin" ? `Prochain test : refaire un 400 m dans quelques semaines pour mesurer le chemin parcouru.` : `Prochain test : le 1500 m lui-même, pour confirmer.`;
+  return `<article class="panel pred obj">${titre}
+    <div class="best num${o.etat==="atteint"?" ok":""}">${o.etat==="atteint" ? "Atteint" : o.ecart>0 ? `${fmtMinSec(o.ecart)}<span class="lbl2">à gagner</span>` : `À portée`}</div>
+    <div class="rng num">Estimé ${fmtMinSec(t.valeur)} (fourchette ${fmtMinSec(t.bas)} à ${fmtMinSec(t.haut)})${o.etat==="portee"?" · objectif dans la fourchette":""}</div>
+    <p class="how num">Allure à tenir : <b>${fmtPace(o.allureCible)} /100 m</b>. Allure estimée aujourd'hui : ${fmtPace(o.allureEstimee)} /100 m${o.gainPar100>0?`, soit ${Math.round(o.gainPar100)} s de moins par 100 m`:""}.</p>
+    <p class="how">Records qui correspondent à ${fmtMinSec(OBJECTIF_1500)} sur 1500 m (bassin&nbsp;${o.bassin}&nbsp;m) :</p>${reperes}
+    ${hist.length>1 ? courbeObjectif(hist, OBJECTIF_1500) : `<p class="how">La courbe de ton estimation apparaîtra au prochain record de 200 m ou plus.</p>`}
+    <p class="next">${test}</p>
+    <p class="how">Formule de Riegel (exposant 1,06, fourchette 1,04 à 1,08) à partir de ton ${pbName(t.base)} en ${fmtChrono(t.base.temps)} (${dateCourte(t.base.date)}) · ${t.n} record utilisé.</p>
+  </article>`;
+}
 function renderPredictions(){
-  const P=window.predictions, cards=[];
+  const P=window.predictions, cards=[carteObjectif(P)];
   const t=P.temps1500(pbs);
   cards.push(`<article class="panel pred"><h2>1500 m crawl</h2>${t.ok ? `
     <div class="best num">${fmtMinSec(t.valeur)}</div>

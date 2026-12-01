@@ -281,6 +281,33 @@ test("sans la table types côté Supabase, les séances se synchronisent quand m
 });
 });
 
+test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", async ({page, context}) => {
+  await fauxSupabase(context, {connecte: false});
+  await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, EXEMPLE);
+  const erreurs = surveiller(page);
+  await page.setViewportSize({width: 390, height: 844});   // largeur de référence du CLAUDE.md
+  await page.goto("./");
+  await page.click("#tab-predictions");
+  const c = page.locator("#predList .pred.obj");
+  // 400 m en 7:50 : T_1500 = 470 x (1500 / 400) ^ 1,06 = 1908 s (31:48), soit 1:48 à gagner sur 30:00
+  await expect(c.locator(".best")).toHaveText("1:48à gagner");
+  await expect(c).toContainText("Estimé 31:48");
+  await expect(c).toContainText("2:00 /100 m");
+  await expect(c).toContainText("200 m en 3:33");
+  await expect(c).toContainText("400 m en 7:23");
+  // le 400 m est le plus ancien record utile : un seul point, pas encore de courbe
+  await expect(c.locator("svg.chart")).toHaveCount(0);
+  await expect(c).toContainText("La courbe de ton estimation apparaîtra");
+  // un nouveau 400 m plus rapide aujourd'hui : 2 points, la courbe apparaît
+  await page.evaluate(() => store.set("pb", "p5", {nage: "Crawl", dist: 400, bassin: 25, temps: 450, date: TODAY, note: ""}));
+  await expect(c.locator("svg.chart")).toHaveCount(1);
+  await expect(c.locator("svg.chart circle")).toHaveCount(2);
+  const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  expect(iw).toBe(390);
+  expect(sw).toBeLessThanOrEqual(iw);
+  expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
 test("manifeste et balises d'installation", async ({page, request}) => {
   const m = await (await request.get("manifest.webmanifest")).json();
   expect(m.name).toBeTruthy();

@@ -7,6 +7,8 @@
 //   Vitesse critique :  CSS (m/s) = (400 - 200) / (T_400 - T_200) ; allure CSS /100 m = 100 / CSS
 //   Charge séance :     charge = effort x durée (min)
 //   Ratio de charge :   ratio = charge des 7 derniers jours / (charge des 28 derniers jours / 4)
+//   Objectif 1500 m :   écart = T_1500 estimé - temps cible ; allure cible /100 m = temps cible / 15
+//   Équivalent :        T_d = temps cible x (d / 1500) ^ 1,06   (Riegel inversé : le record sur d qui « vaut » la cible)
 //
 // Modèles entraînés (analyse/export_modele.py -> modeles/<nom>.json) : modèle linéaire sur
 // variables normalisées, prediction = intercept + somme(coef_i x (x_i - moyenne_i) / ecart_type_i).
@@ -75,6 +77,35 @@
     return {ok: true, ratio, c7, chronique: c28 / 4, n: avec.length, sansEffort: sans, alerte: ratio > 1.3};
   }
 
+  // Objectif sur 1500 m : écart entre l'estimation de Riegel et le temps cible, et records équivalents
+  function objectif1500(pbs, cible, nage = "Crawl"){
+    const t = temps1500(pbs, nage);
+    const equiv = d => cible * Math.pow(d / 1500, RIEGEL);
+    const best = meilleurs(pbs).filter(r => r.nage === nage);
+    const bassin = t.ok ? t.base.bassin : (best.find(r => r.bassin === 25) ? 25 : best.length ? best[0].bassin : 25);
+    const reperes = [200, 400].map(d => ({dist: d, cible: equiv(d), record: best.find(r => r.dist === d && r.bassin === bassin) || null}));
+    if(!t.ok) return {ok: false, manque: t.manque, cible, allureCible: cible / 15, reperes};
+    const ecart = t.valeur - cible;
+    // atteint : même l'estimation la plus prudente passe ; à portée : la cible est dans la fourchette
+    const etat = t.haut <= cible ? "atteint" : t.bas <= cible ? "portee" : "loin";
+    return {ok: true, cible, estimation: t, ecart, etat, allureCible: cible / 15, allureEstimee: t.valeur / 15,
+      gainPar100: ecart / 15, reperes, bassin, n: t.n};
+  }
+
+  // Estimation du 1500 m telle qu'elle était à chaque date de record : la courbe de progression
+  function historique1500(pbs, nage = "Crawl"){
+    const liste = Object.values(pbs).filter(x => x && x.date && x.temps > 0);
+    const dates = [...new Set(liste.map(x => x.date))].sort(), out = [];
+    for(const d of dates){
+      const t = temps1500(liste.filter(x => x.date <= d), nage);
+      if(!t.ok) continue;
+      const prec = out[out.length - 1];
+      if(prec && Math.abs(prec.valeur - t.valeur) < 0.5) continue;   // aucun record utile ce jour-là
+      out.push({date: d, valeur: t.valeur, bas: t.bas, haut: t.haut, base: t.base});
+    }
+    return out;
+  }
+
   // ---- modèles entraînés en Python (modeles/<nom>.json)
   const modeles = {};
   async function chargerModeles(){
@@ -94,6 +125,6 @@
     return {valeur: y, bas: y - e, haut: y + e, n: m.n_exemples};
   }
 
-  window.predictions = {temps1500, css, ratioCharge, meilleurs, chargerModeles, predireLineaire, modeles,
+  window.predictions = {temps1500, css, ratioCharge, objectif1500, historique1500, meilleurs, chargerModeles, predireLineaire, modeles,
     constantes: {RIEGEL, RIEGEL_MIN, RIEGEL_MAX}};
 })();
