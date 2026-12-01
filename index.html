@@ -58,6 +58,7 @@ header.top{display:grid;gap:4px;padding-bottom:12px}
 .goal .sub{font-size:13px;color:var(--muted)}
 .goal .act{font-size:14px;color:var(--ink)}
 .goal .act b{color:var(--lane)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .pred details.how-det{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
 .pred details.how-det>summary{cursor:pointer;color:var(--lane);font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center}
 .kpis.tot{margin-top:10px}
@@ -210,7 +211,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 <div class="wrap">
   <header class="top">
     <div class="eyebrow">Carnet de nage · Valentin</div>
-    <button type="button" class="goal" id="goal" aria-label="Objectif 1500 m : voir le détail dans Prédictions"></button>
+    <button type="button" class="goal" id="goal"></button>
   </header>
 
   <nav class="tabs" role="tablist">
@@ -805,7 +806,8 @@ function renderGoal(){
   const g=$("#goal"); if(!g) return;
   const {o, q, date, test} = etatObjectif();
   const tete = `<span class="eyebrow">Objectif · 1500 m en moins de ${fmtMinSec(OBJECTIF_1500)}</span>`;
-  const act = `<span class="act">Prochain test : <b>${esc(test.court)}</b></span>`;
+  // pas d'aria-label : le lecteur d'écran lit le résumé, puis la destination
+  const act = `<span class="act">Prochain test : <b>${esc(test.court)}</b></span><span class="sr-only">Voir le détail dans Prédictions</span>`;
   if(!o.ok){ g.innerHTML = `${tete}<span class="row"><span class="big num">—</span><span class="vs">pas encore d'estimation</span></span><span class="pool" aria-hidden="true"></span>${act}`; return; }
   const t=o.estimation, d=Math.min(1500, 1500*OBJECTIF_1500/t.valeur);
   const tag = o.etat==="atteint" ? `<span class="tag ok">Atteint</span>` : o.ecart>0 ? `<span class="tag num">${fmtMinSec(o.ecart)} à gagner</span>` : `<span class="tag">À portée</span>`;
