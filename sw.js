@@ -1,6 +1,6 @@
 // Service worker du Carnet de nage.
 // À chaque déploiement, incrémenter CACHE_VERSION (skill deployer), sinon l'iPhone garde l'ancienne version.
-const CACHE_VERSION = "carnet-v20261201-4";
+const CACHE_VERSION = "carnet-v20261201-5";
 
 // Ce qu'il faut pour ouvrir l'app hors ligne
 const PRECACHE = [
@@ -8,7 +8,7 @@ const PRECACHE = [
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
 ];
 
-const POLICES = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap";
+const POLICES = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap";
 
 // Les polices aussi, pour que l'app garde son allure hors ligne dès la première ouverture.
 // Un échec ici ne bloque pas l'installation.

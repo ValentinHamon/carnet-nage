@@ -133,7 +133,7 @@ test("hors ligne : avec le service worker, l'app s'ouvre et accepte une saisie",
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("nav.tabs")).toBeVisible();
-  const police = await page.evaluate(() => document.fonts.check('700 52px "Barlow Condensed"'));
+  const police = await page.evaluate(() => document.fonts.check('600 44px "Barlow Condensed"'));
   expect(police, "polices disponibles hors ligne").toBe(true);
   await ajouterNatation(page, 1000, "25");
   await expect(page.locator("#status")).toHaveText("Enregistré sur cet appareil.");

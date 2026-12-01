@@ -11,30 +11,31 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Carnet">
-<meta name="theme-color" content="#EAF2F4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A171F" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F3F5F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1316" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
 <style>
 :root{
-  --bg:#EAF2F4; --surface:#FFFFFF; --surface-2:#F4F8F9; --ink:#0F2330; --muted:#557080; --line:#D3E1E6;
-  --lane:#0B4F74; --lane-soft:#D5E7F0; --rope:#D9483B; --swim:#1B7FB0; --force:#C98A12; --run:#2E8B57; --other:#7A6AA8;
-  --gold:#B7861A; --focus:#1B7FB0; --bike:#B0527F;
-  --g0:#E1EAED; --g1:#B4E2C2; --g2:#6CC48A; --g3:#2E9A57; --g4:#16663A;
+  /* ligne d'eau : neutres à peine teintés, le bleu « lane » est le seul accent ; contrastes calculés (WCAG) */
+  --bg:#F3F5F6; --surface:#FFFFFF; --surface-2:#F7F9FA; --ink:#14202A; --muted:#56656F; --line:#DFE5E8;
+  --lane:#0B4F74; --lane-soft:#DCEAF1; --rope:#D9483B; --swim:#1B7FB0; --force:#C98A12; --run:#2E8B57; --other:#7A6AA8;
+  --gold:#8C6410; --focus:#1B7FB0; --bike:#B0527F;
+  --g0:#E4E9EC; --g1:#B4E2C2; --g2:#6CC48A; --g3:#2E9A57; --g4:#16663A;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#0A171F; --surface:#10222D; --surface-2:#142B38; --ink:#E4EEF2; --muted:#8EA8B6; --line:#21394A;
-    --lane:#7CC3E6; --lane-soft:#16364A; --rope:#F07466; --swim:#5DB6E3; --force:#E8B04A; --run:#5CC08A; --other:#A898D8;
+    --bg:#0D1316; --surface:#151D22; --surface-2:#1A2329; --ink:#E5EBEE; --muted:#95A4AD; --line:#263139;
+    --lane:#7CC3E6; --lane-soft:#1B3342; --rope:#F07466; --swim:#5DB6E3; --force:#E8B04A; --run:#5CC08A; --other:#A898D8;
     --gold:#E8C05A; --focus:#7CC3E6; --bike:#E58AB4; color-scheme:dark;
-    --g0:#17303D; --g1:#1D5A3A; --g2:#26804E; --g3:#3DAE69; --g4:#7BE09F;
+    --g0:#1E2A31; --g1:#1D5A3A; --g2:#26804E; --g3:#3DAE69; --g4:#7BE09F;
   }
 }
 :root[data-theme="dark"]{
-  --g0:#17303D; --g1:#1D5A3A; --g2:#26804E; --g3:#3DAE69; --g4:#7BE09F;
-  --bg:#0A171F; --surface:#10222D; --surface-2:#142B38; --ink:#E4EEF2; --muted:#8EA8B6; --line:#21394A;
-  --lane:#7CC3E6; --lane-soft:#16364A; --rope:#F07466; --swim:#5DB6E3; --force:#E8B04A; --run:#5CC08A; --other:#A898D8;
+  --g0:#1E2A31; --g1:#1D5A3A; --g2:#26804E; --g3:#3DAE69; --g4:#7BE09F;
+  --bg:#0D1316; --surface:#151D22; --surface-2:#1A2329; --ink:#E5EBEE; --muted:#95A4AD; --line:#263139;
+  --lane:#7CC3E6; --lane-soft:#1B3342; --rope:#F07466; --swim:#5DB6E3; --force:#E8B04A; --run:#5CC08A; --other:#A898D8;
   --gold:#E8C05A; --focus:#7CC3E6; --bike:#E58AB4; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -43,18 +44,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:Barlow,"Segoe UI
 .wrap{max-width:720px;margin:0 auto;padding-inline:16px;padding-block:18px 104px}
 h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;text-wrap:balance;margin:0}
 .num{font-variant-numeric:tabular-nums}
-.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.eyebrow{font-size:13px;color:var(--muted);font-weight:500}
 header.top{display:grid;gap:4px;padding-bottom:12px}
 /* bande Objectif : le bassin fait 1500 m, un repère tous les 100 m (décalé de 2 px : pas de repère au bord droit) */
-.goal{display:grid;gap:6px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:8px;color:inherit;font:inherit;cursor:pointer}
+.goal{display:grid;gap:8px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:8px;color:inherit;font:inherit;cursor:pointer}
 .goal .row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.goal .big{font:700 44px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
+.goal .big{font:600 44px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
 .goal .vs{color:var(--muted);font-size:14px}
 .goal .tag{margin-left:auto;font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.03em;color:var(--lane);background:var(--lane-soft);border-radius:999px;padding:2px 10px}
 .goal .tag.ok{color:var(--surface);background:var(--run)}
 .goal .pool{position:relative;height:14px;border-radius:7px;background:var(--lane-soft);overflow:hidden}
-.goal .pool i{position:absolute;inset:0 auto 0 0;background:var(--lane);border-radius:7px 0 0 7px}
-.goal .pool::after{content:"";position:absolute;inset:0 -2px 0 0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/15 - 2px),color-mix(in srgb,var(--rope) 70%,transparent) calc(100%/15 - 2px) calc(100%/15))}
+.goal .pool i{position:absolute;inset:0 auto 0 0;background:var(--lane);border-radius:7px}
+.goal .pool i::after{content:"";position:absolute;right:1px;top:1px;width:12px;height:12px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 3px var(--lane)}
+.goal .pool::after{content:"";position:absolute;inset:4px -3px 4px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/15 - 3px),var(--rope) calc(100%/15 - 3px) calc(100%/15));border-radius:2px;pointer-events:none}
 .goal .sub{font-size:13px;color:var(--muted)}
 .goal .act{font-size:14px;color:var(--ink)}
 .goal .act b{color:var(--lane)}
@@ -66,17 +68,17 @@ header.top{display:grid;gap:4px;padding-bottom:12px}
 .kpis.top{grid-template-columns:repeat(3,1fr);margin-top:8px}
 .kpis.top .kpi{padding:8px 10px}
 .kpis.top .v{font-size:22px}
-.kpis.top .l{font-size:11px}
+.kpis.top .l{font-size:12px}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
 @media(min-width:560px){.kpis{grid-template-columns:repeat(4,1fr)}}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
-.kpi .v{font:700 24px/1.15 "Barlow Condensed",sans-serif}
-.kpi .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.kpi .v{font:600 24px/1.15 "Barlow Condensed",sans-serif}
+.kpi .l{font-size:12px;color:var(--muted)}
 /* barre d'onglets en bas, à portée du pouce ; le « + » au centre ouvre la saisie de l'onglet */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs{position:relative;max-width:720px;margin:0 auto}
 nav.tabs [role=tablist]{display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr}
-nav.tabs button[role=tab]{display:grid;justify-items:center;gap:2px;min-height:56px;padding:7px 2px 6px;border:0;background:none;color:var(--muted);font:600 12px Barlow,sans-serif;letter-spacing:.01em;cursor:pointer}
+nav.tabs button[role=tab]{display:grid;justify-items:center;gap:2px;min-height:56px;padding:8px 4px;border:0;background:none;color:var(--muted);font:600 12px Barlow,sans-serif;letter-spacing:.01em;cursor:pointer}
 nav.tabs #tab-records{grid-column:4}   /* la 3e colonne reste libre pour le « + » */
 nav.tabs button[role=tab] svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button[aria-selected="true"]{color:var(--lane)}
@@ -88,9 +90,9 @@ body.typing .tabbar{display:none}   /* clavier ouvert : la barre ne flotte pas a
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .status{font-size:13px;color:var(--muted);min-height:18px}
 .status:empty{min-height:0}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-block:10px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-block:12px}
 .panel h2{font-size:21px;font-weight:600}
-.panel .cap{font-size:13px;color:var(--muted);margin:3px 0 8px}
+.panel .cap{font-size:13px;color:var(--muted);margin:4px 0 8px}
 form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 form.f h2{grid-column:1/-1}
 .f label{font-size:12px;color:var(--muted);display:grid;gap:3px}
@@ -98,13 +100,15 @@ form.f h2{grid-column:1/-1}
 .f .full{grid-column:1/-1}
 .f input[type=date]{-webkit-appearance:none;appearance:none;min-height:42px;display:block;text-align:left}
 .f input[type=date]::-webkit-date-and-time-value{text-align:left}
-.item .mod{font-size:13px;color:var(--lane);font-weight:600}
+.item .mod{color:var(--muted);display:grid;place-items:center;width:24px}
+.chev{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
+[aria-expanded="true"] .chev{transform:rotate(90deg)}
 .item .dd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .item .dd b{font:600 20px "Barlow Condensed",sans-serif}
 .item .dd span{font-size:15px;color:var(--muted)}
 .pb li.pbedit{display:block;border-top:0;padding:6px 0 10px}
 .pbf .lbl{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-.pb.new{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 35%,transparent)}
+.pb.new{border-color:var(--gold)}
 .pb h3 .pill{font-family:Barlow,sans-serif;vertical-align:3px;margin-left:4px}
 .hint{font-size:12px;color:var(--muted)}
 .types-det{margin-top:18px}
@@ -122,16 +126,19 @@ form.f h2{grid-column:1/-1}
 .save{font:600 14px Barlow,sans-serif;background:var(--lane);color:var(--bg);border:0;border-radius:6px;padding:9px 16px;cursor:pointer}
 .ghost{font:600 14px Barlow,sans-serif;background:transparent;color:var(--lane);border:1px solid var(--line);border-radius:6px;padding:9px 14px;cursor:pointer}
 .danger{font:600 14px Barlow,sans-serif;background:transparent;color:var(--rope);border:1px solid color-mix(in srgb,var(--rope) 50%,transparent);border-radius:6px;padding:9px 14px;cursor:pointer}
-.month{margin-top:16px}
-.month header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:8px}
+.month{margin-top:24px}
+.month:first-child{margin-top:12px}
+.month header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding-bottom:8px;margin-bottom:8px;position:relative}
+.month header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:2px;opacity:.6;
+  background:repeating-linear-gradient(90deg,var(--rope) 0 10px,transparent 10px 12px,var(--lane) 12px 22px,transparent 22px 24px)}
 .month h3{font-size:20px;font-weight:600;text-transform:capitalize}
 .month .tot{font-size:13px;color:var(--muted)}
 .list{display:grid;gap:8px}
-.item{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px}
+.item{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px}
 .item .row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;cursor:pointer;background:none;border:0;width:100%;text-align:left;color:inherit;font:inherit}
 .date{width:40px;text-align:center;line-height:1}
-.date b{display:block;font:700 22px "Barlow Condensed",sans-serif}
-.date small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.date b{display:block;font:600 22px "Barlow Condensed",sans-serif}
+.date small{font-size:12px;color:var(--muted)}
 .item .t{font-weight:600;line-height:1.2}
 .item .s{font-size:13px;color:var(--muted)}
 .item .m{text-align:right;font-size:13px;color:var(--muted)}
@@ -141,7 +148,7 @@ form.f h2{grid-column:1/-1}
 svg.chart{width:100%;height:auto;display:block}
 svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
-.tbl th{text-align:left;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+.tbl th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:6px 4px;border-bottom:1px solid var(--line)}
 .tbl td{padding:7px 4px;border-bottom:1px solid var(--line)}
 .tbl td.r,.tbl th.r{text-align:right;white-space:nowrap}
 .heatwrap{overflow-x:auto;padding-bottom:4px;margin-top:4px}
@@ -159,7 +166,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .streaks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
 @media(min-width:560px){.streaks{grid-template-columns:repeat(4,1fr)}}
 .streaks div{background:var(--surface-2);border-radius:8px;padding:8px 10px}
-.streaks b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.streaks b{display:block;font:600 22px/1.1 "Barlow Condensed",sans-serif}
 .streaks span{font-size:12px;color:var(--muted)}
 .wdays{display:grid;gap:6px}
 .wdays .r{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;align-items:center;font-size:14px}
@@ -190,25 +197,26 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .heatmode{margin-bottom:6px}
 .heat .c.e1{background:var(--g1)} .heat .c.e2{background:var(--g2)} .heat .c.e3{background:var(--force)} .heat .c.e4{background:var(--rope)} .heat .c.e0x{background:var(--g0);box-shadow:inset 0 0 0 1.5px var(--g2)}
 .pbgrid{display:grid;gap:10px}
-.pb{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px}
+.pb{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:grid;gap:8px}
 .pb .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .pb h3{font-size:20px;font-weight:600}
-.pb .best{font:700 32px/1 "Barlow Condensed",sans-serif;color:var(--gold)}
+/* moment fort : le meilleur chrono affiché comme sur le tableau de chronométrage de la piscine (ambre sur noir, 13:1) */
+.pb .best{font:600 30px/1 "Barlow Condensed",sans-serif;color:#F2C14E;background:#0D1316;border:1px solid var(--line);border-radius:8px;padding:4px 8px;letter-spacing:.02em}
 .pb .sub{font-size:13px;color:var(--muted)}
 .pb ol{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px;font-size:14px}
-.pb li{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:5px 0;border-top:1px dashed var(--line);align-items:center}
+.pb li{display:grid;grid-template-columns:1fr auto auto;gap:8px;padding:4px 0;border-top:1px dashed var(--line);align-items:center}
 .pb li .gain{color:var(--run);font-size:13px;font-weight:600}
-.pb li button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px;text-decoration:underline}
-.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;border:1px solid var(--c);color:var(--c)}
+.pb li button{background:none;border:0;color:var(--muted);cursor:pointer;width:44px;height:44px;margin:-10px -12px -10px 0;display:grid;place-items:center}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:0 6px;border-radius:4px;border:1px solid var(--c);color:var(--c)}
 .data .who{font-size:14px;margin:6px 0}
 .data [hidden]{display:none!important}
 .data .io{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
 .data .io ul{margin:6px 0 10px;padding-left:18px;font-size:14px}
 .data form.f{margin-top:8px}
-.maj{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;max-width:696px;margin:0 auto;
-  font:600 15px Barlow,sans-serif;background:var(--lane);color:var(--bg);border:0;border-radius:10px;padding:14px;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.maj{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:20;max-width:696px;margin:0 auto;
+  font:600 15px Barlow,sans-serif;background:var(--lane);color:var(--bg);border:0;border-radius:12px;padding:16px;cursor:pointer;box-shadow:0 2px 8px rgb(0 0 0 / .2)}
 .maj[hidden]{display:none}
-.pred .best{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
+.pred .best{font:600 40px/1 "Barlow Condensed",sans-serif;color:var(--lane)}
 .pred .rng{font-size:14px;color:var(--ink);margin-top:4px}
 .pred .how{font-size:13px;color:var(--muted);margin-top:6px}
 .pred .warn{color:var(--rope);font-weight:600}
@@ -217,7 +225,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .pred .lbl2{font-size:13px;color:var(--muted);margin-left:6px;font-family:Barlow,sans-serif;font-weight:500}
 .pred .rep{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
 .pred .rep li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:4px}
-.pred .next{margin-top:10px;font-size:14px;background:var(--lane-soft);border-radius:8px;padding:8px 10px}
+.pred .next{margin-top:12px;font-size:14px;background:var(--lane-soft);border-radius:8px;padding:8px 12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -529,7 +537,7 @@ function renderJournal(){
   renderTypes();
   $("#addWrap").innerHTML = addOpen ? `<div class="panel">${seanceForm(draft,null)}</div>` : "";
   const list = Object.entries(seances).sort((a,b)=>b[1].date.localeCompare(a[1].date) || (b[1].created||"").localeCompare(a[1].created||""));
-  if(!list.length){ $("#journal").innerHTML = `<p class="empty">Aucune séance pour l'instant. Note ta première avec le bouton ci-dessus.</p>`; return; }
+  if(!list.length){ $("#journal").innerHTML = `<p class="empty">Aucune séance pour l'instant. Note ta première avec le bouton + en bas de l'écran.</p>`; return; }
   const groups = {};
   for(const [id,x] of list){ (groups[x.date.slice(0,7)] ||= []).push([id,x]); }
   $("#journal").innerHTML = Object.entries(groups).map(([m,arr])=>{
@@ -549,7 +557,7 @@ function itemHTML(id,x){
     <button class="row" data-act="eopen" data-id="${id}" aria-expanded="${editId===id}" aria-label="${esc(x.sport)} du ${d.getDate()} ${MOIS[d.getMonth()]} : ${esc(dist)}${dur?", "+esc(dur):""}. Modifier">
       <span class="date num"><b>${d.getDate()}</b><small>${JOURS[d.getDay()]}</small></span>
       <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${x.effort?"":`<span class="noeff">effort ?</span>`}${legs?`<span class="legs">${legs}</span>`:""}</span>
-      <span class="mod">${editId===id?"Fermer":"Modifier"}</span>
+      <span class="mod"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
     </button>
     ${editId===id?`<div class="edit">${seanceForm(editDraft,id)}</div>`:""}
   </div>`;
@@ -753,7 +761,7 @@ function renderRecords(){
         const prev = g.list.filter(y=>y.date<x.date || (y.date===x.date && y.id<x.id)).sort((a,b)=>a.temps-b.temps)[0];
         const gain = prev && x.temps<prev.temps ? `−${fr(prev.temps-x.temps,2)} s` : "";
         return `<li class="num"><span>${D(x.date).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"})} · ${fmtChrono(x.temps)}${x.id===best.id?' <span class="pill" style="--c:var(--gold)">PB</span>':""}</span><span class="gain">${gain}</span>
-          <button type="button" data-act="pbedit" data-id="${x.id}">${pbEdit===x.id?"Fermer":"Modifier"}</button></li>
+          <button type="button" data-act="pbedit" data-id="${x.id}" aria-expanded="${pbEdit===x.id}" aria-label="Modifier le temps du ${D(x.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
           ${pbEdit===x.id?`<li class="pbedit">${pbEditForm(x)}</li>`:""}`; }).join("")}</ol>
     </article>`;
   }).join("");

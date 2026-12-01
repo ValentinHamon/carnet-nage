@@ -18,9 +18,13 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
 - [x] 3. Onglets en bas de l'écran, façon iOS, avec un gros bouton « + » pour la saisie.
       Fait le 01/12/2026 : le « + » note une séance (un temps dans Records) ; la barre se masque
       quand le clavier est ouvert.
-- [ ] 4. Identité visuelle : pousser l'univers ligne d'eau (Barlow Condensed, couleurs lane/rope),
+- [x] 4. Identité visuelle : pousser l'univers ligne d'eau (Barlow Condensed, couleurs lane/rope),
       par exemple une barre de progression en bassin avec un repère tous les 100 m. Revue avec le skill
       `unslop` ou `apple-design`.
+      Fait le 01/12/2026 (unslop + apple-design) : fond presque neutre, plus de majuscules espacées,
+      chiffres en 600, or lisible (5,3:1), flèches à la place de « Modifier », ligne d'eau entre les mois,
+      nageur au bout de la barre Objectif, chronos des records en tableau de chronométrage.
+      À faire plus tard : taille de texte iOS (Dynamic Type) ; icône remplie pour l'onglet actif.
 
 ## Fonctions
 - [ ] 5. Import Apple Watch via un Raccourci iOS → Supabase (skill `migrer-donnees`). Distance, durée
