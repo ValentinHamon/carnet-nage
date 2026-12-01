@@ -330,6 +330,38 @@ test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", asy
   expect(vraiesErreurs(erreurs, false)).toEqual([]);
 });
 
+test("rappel de test dans le Journal : date conseillée, saisie préremplie, disparaît une fois le chrono noté", async ({page, context}) => {
+  await fauxSupabase(context, {connecte: false});
+  await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, EXEMPLE);
+  const erreurs = surveiller(page);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("./");
+  // dernier 400 m il y a 10 jours : conseillé 14 jours après, donc dans 4 jours ; le rappel s'affiche 7 jours avant
+  const r = page.locator("#rappelWrap .rappel");
+  await expect(r).toContainText("Test 400 m conseillé à partir du");
+  await expect(r).toContainText("Crawl, bassin 25 m · repère objectif 7:23 · dernier le");
+  await expect(page.locator("#goal")).toContainText("Prochain test : un 400 m chronométré, à partir du");
+  // « Noter le chrono » ouvre Records avec 400 m, crawl, bassin 25 déjà choisis
+  await r.getByRole("button", {name: "Noter le chrono"}).click();
+  await expect(page.locator("#view-records")).toBeVisible();
+  const f = page.locator("form[data-form=pb]");
+  await expect(f.locator("[data-act=pbdist][data-v='400']")).toHaveAttribute("aria-pressed", "true");
+  await expect(f.locator("[data-act=pbbassin][data-v='25']")).toHaveAttribute("aria-pressed", "true");
+  await f.locator("[name=temps]").fill("7:40");
+  await f.locator("button[type=submit]").click();
+  // chrono noté aujourd'hui : prochain test dans 14 jours, rappel masqué
+  await page.click("#tab-journal");
+  await expect(page.locator("#journal .month").first()).toBeVisible();
+  await expect(r).toHaveCount(0);
+  // sans aucun chrono : un 400 m dès aujourd'hui
+  await page.evaluate(() => { for(const id of Object.keys(pbs)) store.delete("pb", id); });
+  await expect(r).toContainText("Test 400 m conseillé dès aujourd'hui");
+  await expect(r).toContainText("pas encore de chrono sur cette distance");
+  const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  expect(sw).toBeLessThanOrEqual(iw);
+  expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
 test("barre du bas : onglets à portée du pouce, « + » selon l'onglet, masquée pendant la saisie", async ({page, context}) => {
   await fauxSupabase(context, {connecte: false});
   await page.setViewportSize({width: 390, height: 844});

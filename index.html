@@ -145,6 +145,11 @@ form.f h2{grid-column:1/-1}
 .item .m b{display:block;color:var(--ink);font:600 18px "Barlow Condensed",sans-serif}
 .item .edit{padding:0 12px 12px}
 .empty{color:var(--muted);text-align:center;padding:28px 8px;font-size:14px}
+.rappel{display:flex;align-items:center;gap:12px;margin-block:12px;padding:12px 14px;border-radius:12px;background:var(--lane-soft);border-left:4px solid var(--lane)}
+.rappel p{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.rappel p b{display:block;font-weight:600}
+.rappel p span{color:var(--muted);font-size:13px}
+.rappel button{flex:none;white-space:nowrap}
 svg.chart{width:100%;height:auto;display:block}
 svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
@@ -252,6 +257,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
 
   <section id="view-journal" role="tabpanel" aria-labelledby="tab-journal">
     <div id="addWrap"></div>
+    <div id="rappelWrap"></div>
     <div id="journal"></div>
     <div id="typesWrap"></div>
   </section>
@@ -534,7 +540,7 @@ function renderTypes(){
   </details>`;
 }
 function renderJournal(){
-  renderTypes();
+  renderTypes(); renderRappel();
   $("#addWrap").innerHTML = addOpen ? `<div class="panel">${seanceForm(draft,null)}</div>` : "";
   const list = Object.entries(seances).sort((a,b)=>b[1].date.localeCompare(a[1].date) || (b[1].created||"").localeCompare(a[1].created||""));
   if(!list.length){ $("#journal").innerHTML = `<p class="empty">Aucune séance pour l'instant. Note ta première avec le bouton + en bas de l'écran.</p>`; return; }
@@ -820,15 +826,41 @@ function datePrevue(q){
 }
 // État de l'objectif partagé par la bande du haut et la carte : estimation, date probable, prochain test
 function etatObjectif(){
-  const P=window.predictions, o=P.objectif1500(pbs, OBJECTIF_1500), q=P.date1500(pbs, OBJECTIF_1500, TODAY);
+  const P=window.predictions, o=P.objectif1500(pbs, OBJECTIF_1500), q=P.date1500(pbs, OBJECTIF_1500, TODAY), rappel=rappelTest(o, q);
   let test;
   if(!o.ok) test={court: "un 400 m crawl chronométré", long: `Prochain test : un 400 m crawl chronométré. Il donne une première estimation de ton 1500 m.`};
   else if(!o.estimation.depuis400) test={court: `un 400 m crawl chronométré en bassin ${o.bassin} m`, long: `Prochain test : un 400 m crawl chronométré en bassin ${o.bassin} m. Il fiabilise l'estimation et donne ta vitesse critique (CSS).`};
   else if(o.etat==="atteint") test={court: "un vrai 1500 m, pour le confirmer", long: "Prochain test : un vrai 1500 m, pour confirmer."};
   else if(o.etat==="portee") test={court: "le 1500 m lui-même", long: "Prochain test : le 1500 m lui-même. L'objectif est déjà dans ta fourchette."};
-  else { const plusTard = q.des && q.des>TODAY;
-    test={court: `un 400 m chronométré${plusTard?`, à partir du ${dateAn(q.des)}`:""}`, long: `Prochain test : refaire un 400 m${plusTard?` à partir du ${dateAn(q.des)}`:""} pour mesurer le chemin parcouru.`}; }
-  return {o, q, date: datePrevue(q), test};
+  else { const plusTard = rappel.des>TODAY;
+    test={court: `un 400 m chronométré${plusTard?`, à partir du ${dateAn(rappel.des)}`:""}`, long: `Prochain test : refaire un 400 m${plusTard?` à partir du ${dateAn(rappel.des)}`:""} pour mesurer le chemin parcouru.`}; }
+  return {o, q, date: datePrevue(q), test, rappel};
+}
+// Rappel du Journal : quel test chronométrer, et à partir de quand.
+//   distance : 1500 m si l'objectif est atteint ou à portée, sinon 400 m (crawl, bassin de l'estimation)
+//   à partir du : dernier chrono sur cette distance et ce bassin + 14 jours (aujourd'hui s'il n'y en a pas,
+//   ou la date où la tendance devient mesurable si elle est plus tardive)
+//   visible : 7 jours avant cette date, donc masqué la semaine qui suit un chrono
+const ECART_TEST = 14, RAPPEL_AVANT = 7;
+function rappelTest(o, q){
+  const dist = o.ok && (o.etat==="atteint" || o.etat==="portee") ? 1500 : 400, bassin = o.bassin || 25;
+  const dates = Object.values(pbs).filter(x=>x && x.nage==="Crawl" && x.dist===dist && x.bassin===bassin && x.temps>0 && x.date).map(x=>x.date).sort();
+  const dernier = dates[dates.length-1] || null, plus = (s,n)=>{ const d=D(s); d.setDate(d.getDate()+n); return isoD(d); };
+  let des = dernier ? plus(dernier, ECART_TEST) : TODAY;
+  if(dist===400 && q.des && q.des>des) des = q.des;
+  if(des<TODAY) des = TODAY;
+  const repere = o.reperes && o.reperes.find(r=>r.dist===dist);
+  return {dist, bassin, des, dernier, visible: plus(des, -RAPPEL_AVANT) <= TODAY, cible: dist===1500 ? OBJECTIF_1500 : repere && repere.cible};
+}
+function renderRappel(){
+  const w=$("#rappelWrap"); if(!w) return;
+  const r=etatObjectif().rappel;
+  if(!r.visible){ w.innerHTML=""; return; }
+  const quand = r.des<=TODAY ? "dès aujourd'hui" : `à partir du ${dateAn(r.des)}`;
+  const detail = [`Crawl, bassin ${r.bassin} m`, r.cible?`repère objectif ${fmtMinSec(r.cible)}`:"", r.dernier?`dernier le ${dateAn(r.dernier)}`:"pas encore de chrono sur cette distance"].filter(Boolean).join(" · ");
+  w.innerHTML = `<div class="rappel"><p><b>Test ${fr(r.dist)} m conseillé ${quand}</b>
+    <span class="num">${detail}</span></p>
+    <button type="button" class="ghost" data-act="rtest" data-dist="${r.dist}" data-bassin="${r.bassin}">Noter le chrono</button></div>`;
 }
 // Bande du haut : où en est l'objectif. Le bassin fait 1500 m ; la barre montre où tu serais quand le chrono affiche 30:00
 //   distance à 30:00 = 1500 x temps cible / T_1500 estimé
@@ -923,6 +955,8 @@ document.addEventListener("click", ev=>{
   if(a==="tuse"){ const x=types[b.dataset.id]; if(x) reprendre(x); return; }
   if(a==="tdel"){ const id=b.dataset.id; if(confirmDel!=="t:"+id){ confirmDel="t:"+id; renderTypes(); return; }
     confirmDel=null; typeEdit=null; save("types",id,null); return; }
+  if(a==="rtest"){ showTab("records"); pbOpen=true; pbEdit=null; pbDraft={nage:"Crawl", dist:+b.dataset.dist, bassin:+b.dataset.bassin}; renderRecords();
+    $("#pbAddWrap").scrollIntoView({block:"start"}); $("#pb-t")?.focus(); return; }
   if(a==="nopen"){ if($("#view-journal").hidden) showTab("journal");
     if(!addOpen){ addOpen=true; draft={sport:newSport}; renderJournal(); }
     $("#addWrap").scrollIntoView({block:"start"}); $("#f-date-n")?.focus(); }

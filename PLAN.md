@@ -29,7 +29,9 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
 ## Fonctions
 - [ ] 5. Import Apple Watch via un Raccourci iOS → Supabase (skill `migrer-donnees`). Distance, durée
       et date automatiques, il ne reste que l'effort et la note.
-- [ ] 6. Rappel de test dans le Journal : « Test 400 m conseillé à partir du … », qui disparaît une fois
+- [x] 6. Rappel de test dans le Journal : « Test 400 m conseillé à partir du … », qui disparaît une fois
       le chrono noté.
+      Fait le 01/12/2026 : date = dernier chrono sur la distance + 14 jours ; visible 7 jours avant ;
+      1500 m au lieu de 400 m quand l'objectif est à portée ; « Noter le chrono » préremplit Records.
 - [ ] 7. Séance type « allure objectif » (ex. 15 × 100 m en 2:00, récup 15 s) : sans code, Valentin
       l'ajoute lui-même dans « Mes séances types ».
