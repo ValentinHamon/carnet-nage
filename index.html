@@ -40,7 +40,7 @@
 *{box-sizing:border-box}
 html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Barlow,"Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.45}
-.wrap{max-width:720px;margin:0 auto;padding-inline:16px;padding-block:18px 56px}
+.wrap{max-width:720px;margin:0 auto;padding-inline:16px;padding-block:18px 104px}
 h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;text-wrap:balance;margin:0}
 .num{font-variant-numeric:tabular-nums}
 .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
@@ -68,12 +68,21 @@ header.top{display:grid;gap:4px;padding-bottom:12px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
 .kpi .v{font:700 24px/1.15 "Barlow Condensed",sans-serif}
 .kpi .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
-nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:6px;padding-block:8px;margin-block:12px 4px;border-bottom:1px solid var(--line)}
-nav.tabs button{flex:1;font:600 16px "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:9px 8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;cursor:pointer}
-nav.tabs button[aria-selected="true"]{background:var(--lane);border-color:var(--lane);color:var(--bg)}
+/* barre d'onglets en bas, à portée du pouce ; le « + » au centre ouvre la saisie de l'onglet */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs{position:relative;max-width:720px;margin:0 auto}
+nav.tabs [role=tablist]{display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr}
+nav.tabs button[role=tab]{display:grid;justify-items:center;gap:2px;min-height:56px;padding:7px 2px 6px;border:0;background:none;color:var(--muted);font:600 12px Barlow,sans-serif;letter-spacing:.01em;cursor:pointer}
+nav.tabs #tab-records{grid-column:4}   /* la 3e colonne reste libre pour le « + » */
+nav.tabs button[role=tab] svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-selected="true"]{color:var(--lane)}
+nav.tabs button[aria-selected="true"] svg{stroke-width:2.3}
+.fab{position:absolute;left:50%;top:-16px;transform:translateX(-50%);width:60px;height:60px;border-radius:50%;border:4px solid var(--bg);background:var(--lane);color:var(--bg);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 6px rgb(0 0 0 / .18)}
+.fab svg{width:28px;height:28px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
+.fab:active{transform:translateX(-50%) scale(.94)}
+body.typing .tabbar{display:none}   /* clavier ouvert : la barre ne flotte pas au-dessus */
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .status{font-size:13px;color:var(--muted);min-height:18px}
-.addbtn{font:600 15px Barlow,sans-serif;background:var(--lane);color:var(--bg);border:0;border-radius:8px;padding:12px;cursor:pointer;width:100%}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-block:10px}
 .panel h2{font-size:21px;font-weight:600}
 .panel .cap{font-size:13px;color:var(--muted);margin:3px 0 8px}
@@ -214,12 +223,17 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
     <button type="button" class="goal" id="goal"></button>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <button role="tab" id="tab-journal" aria-selected="true" aria-controls="view-journal">Journal</button>
-    <button role="tab" id="tab-totaux" aria-selected="false" aria-controls="view-totaux">Totaux</button>
-    <button role="tab" id="tab-records" aria-selected="false" aria-controls="view-records">Records</button>
-    <button role="tab" id="tab-predictions" aria-selected="false" aria-controls="view-predictions">Prédictions</button>
+  <div class="tabbar">
+  <nav class="tabs">
+    <div role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-journal" aria-selected="true" aria-controls="view-journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></svg>Journal</button>
+    <button role="tab" id="tab-totaux" aria-selected="false" aria-controls="view-totaux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>Totaux</button>
+    <button role="tab" id="tab-records" aria-selected="false" aria-controls="view-records"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V10M10 3h4M12 3v3.5M18 7l1.5-1.5"/></svg>Records</button>
+    <button role="tab" id="tab-predictions" aria-selected="false" aria-controls="view-predictions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l6-6 4 3 7-8"/><path d="M15 7h5v5"/></svg>Prédictions</button>
+    </div>
+    <button type="button" class="fab" id="fab" data-act="nopen" aria-label="Noter une séance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </nav>
+  </div>
   <div class="status" id="status" role="status"></div>
 
   <section id="view-journal" role="tabpanel" aria-labelledby="tab-journal">
@@ -505,7 +519,7 @@ function renderTypes(){
 }
 function renderJournal(){
   renderTypes();
-  $("#addWrap").innerHTML = addOpen ? `<div class="panel">${seanceForm(draft,null)}</div>` : `<button class="addbtn" data-act="nopen">+ Noter une séance</button>`;
+  $("#addWrap").innerHTML = addOpen ? `<div class="panel">${seanceForm(draft,null)}</div>` : "";
   const list = Object.entries(seances).sort((a,b)=>b[1].date.localeCompare(a[1].date) || (b[1].created||"").localeCompare(a[1].created||""));
   if(!list.length){ $("#journal").innerHTML = `<p class="empty">Aucune séance pour l'instant. Note ta première avec le bouton ci-dessus.</p>`; return; }
   const groups = {};
@@ -714,7 +728,7 @@ function readPb(f, base){ const fd=new FormData(f), o={...base};
   if(fd.has("date")) o.date=fd.get("date"); if(fd.has("note")) o.note=fd.get("note");
   if(fd.has("distc") && fd.get("distc")) o.dist=+fd.get("distc"); return o; }
 function renderRecords(){
-  $("#pbAddWrap").innerHTML = pbOpen ? `<div class="panel">${pbForm()}</div>` : `<button class="addbtn" data-act="pbopen">+ Noter un temps</button>`;
+  $("#pbAddWrap").innerHTML = pbOpen ? `<div class="panel">${pbForm()}</div>` : "";
   const by={}; for(const [id,raw] of Object.entries(pbs)){ const x={id,...pbNorm(raw)}; (by[pbKey(x)] ||= {x, list:[]}).list.push(x); }
   const order = n => NAGES.indexOf(n);
   const groups = Object.values(by).sort((a,b)=> order(a.x.nage)-order(b.x.nage) || a.x.dist-b.x.dist || (a.x.bassin||0)-(b.x.bassin||0));
@@ -893,7 +907,9 @@ document.addEventListener("click", ev=>{
   if(a==="tuse"){ const x=types[b.dataset.id]; if(x) reprendre(x); return; }
   if(a==="tdel"){ const id=b.dataset.id; if(confirmDel!=="t:"+id){ confirmDel="t:"+id; renderTypes(); return; }
     confirmDel=null; typeEdit=null; save("types",id,null); return; }
-  if(a==="nopen"){ addOpen=true; draft={sport:newSport}; renderJournal(); $("#f-date-n")?.focus(); }
+  if(a==="nopen"){ if($("#view-journal").hidden) showTab("journal");
+    if(!addOpen){ addOpen=true; draft={sport:newSport}; renderJournal(); }
+    $("#addWrap").scrollIntoView({block:"start"}); $("#f-date-n")?.focus(); }
   if(a==="ncancel"){ addOpen=false; renderJournal(); }
   if(a==="nsport"){ const f=b.closest("form"); const keep=readDraft(f,draft); draft=initMulti({...keep, sport:b.dataset.v, dist:null, duree:parseDuree(keep.dureeTxt)}); newSport=b.dataset.v; renderJournal(); }
   if(a==="eopen"){ const id=b.dataset.id; if(editId===id){ editId=null; } else { editId=id; editDraft={...seances[id]}; } confirmDel=null; renderJournal(); }
@@ -916,7 +932,7 @@ document.addEventListener("click", ev=>{
   if(a==="hmode"){ heatMode=b.dataset.v; try{ localStorage.setItem("carnet-heat",heatMode); }catch(e){} renderHeat(); return; }
   if(a==="heat"){ heatSel = heatSel===b.dataset.v ? null : b.dataset.v; renderHeat(); return; }
   if(a==="csport"){ chartSport=b.dataset.v; renderTotaux(); }
-  if(a==="pbopen"){ pbOpen=true; pbDraft={nage:pbDraft.nage, dist:pbDraft.dist, bassin:pbDraft.bassin}; renderRecords(); }
+  if(a==="pbopen"){ if(!pbOpen){ pbOpen=true; pbDraft={nage:pbDraft.nage, dist:pbDraft.dist, bassin:pbDraft.bassin}; renderRecords(); } $("#pbAddWrap").scrollIntoView({block:"start"}); }
   if(a==="pbnage"||a==="pbdist"||a==="pbbassin"){ const f=b.closest("form"), isEdit=f.dataset.form==="pbedit";
     const cur = readPb(f, isEdit?pbEditDraft:pbDraft), v=b.dataset.v;
     if(a==="pbnage"){ const wasRun=cur.nage==="Course"; cur.nage=v; if((v==="Course")!==wasRun){ cur.dist = v==="Course"?5000:100; } cur.bassin = v==="Course"?null:(cur.bassin||25); }
@@ -989,9 +1005,15 @@ document.addEventListener("submit", ev=>{
 });
 const tabs=["journal","totaux","records","predictions"];
 function showTab(t){ tabs.forEach(u=>{ $("#tab-"+u).setAttribute("aria-selected",u===t); $("#view-"+u).hidden=u!==t; });
+  // le « + » suit l'onglet : un temps dans Records, une séance ailleurs
+  const fab=$("#fab"), rec=t==="records"; fab.dataset.act=rec?"pbopen":"nopen"; fab.setAttribute("aria-label", rec?"Noter un temps":"Noter une séance");
   try{ localStorage.setItem("carnet-tab",t); }catch(e){} render(); }
 tabs.forEach(t=>$("#tab-"+t).addEventListener("click",()=>showTab(t)));
-$("#goal").addEventListener("click",()=>{ showTab("predictions"); $("#tab-predictions").scrollIntoView({block:"start"}); });
+$("#goal").addEventListener("click",()=>{ showTab("predictions"); $("#view-predictions").scrollIntoView({block:"start"}); });
+// clavier ouvert (champ de saisie actif) : on masque la barre du bas
+const champ = el => el && el.matches && el.matches("input:not([type=button]):not([type=submit]),textarea,select");
+document.addEventListener("focusin", e=>{ if(champ(e.target)) document.body.classList.add("typing"); });
+document.addEventListener("focusout", ()=>setTimeout(()=>{ if(!champ(document.activeElement)) document.body.classList.remove("typing"); }, 50));
 
 lsLoad();
 let startTab="journal"; try{ const t=localStorage.getItem("carnet-tab"); if(tabs.includes(t)) startTab=t; }catch(e){}

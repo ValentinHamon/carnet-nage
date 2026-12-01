@@ -13,7 +13,9 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
       (Riegel, vitesse critique, repères, formules) dans « Comment c'est calculé », à déplier.
       Fait le 01/12/2026 : la barre montre où tu serais à 30:00 (1500 x 30:00 / T_1500 estimé) ;
       les totaux sont en haut de l'onglet Totaux.
-- [ ] 3. Onglets en bas de l'écran, façon iOS, avec un gros bouton « + » pour la saisie.
+- [x] 3. Onglets en bas de l'écran, façon iOS, avec un gros bouton « + » pour la saisie.
+      Fait le 01/12/2026 : le « + » note une séance (un temps dans Records) ; la barre se masque
+      quand le clavier est ouvert.
 - [ ] 4. Identité visuelle : pousser l'univers ligne d'eau (Barlow Condensed, couleurs lane/rope),
       par exemple une barre de progression en bassin avec un repère tous les 100 m. Revue avec le skill
       `unslop` ou `apple-design`.

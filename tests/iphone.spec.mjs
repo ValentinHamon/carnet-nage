@@ -108,6 +108,8 @@ test("une saisie hors ligne part dans Supabase au retour du réseau", async ({pa
   const erreurs = surveiller(page);
   await page.goto("./");
   await expect.poll(() => page.evaluate(() => store.status)).toBe("à jour");
+  // service worker bloqué ici : on charge toutes les polices avant de couper le réseau (dans l'app, il les met en cache)
+  await page.evaluate(() => Promise.all([...document.fonts].map(f => f.load().catch(() => {}))));
   await context.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   await ajouterNatation(page, 1000, "25");
@@ -326,6 +328,31 @@ test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", asy
   expect(iw).toBe(390);
   expect(sw).toBeLessThanOrEqual(iw);
   expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
+test("barre du bas : onglets à portée du pouce, « + » selon l'onglet, masquée pendant la saisie", async ({page, context}) => {
+  await fauxSupabase(context, {connecte: false});
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("./");
+  const barre = page.locator(".tabbar");
+  const b = await barre.boundingBox();
+  expect(Math.round(b.y + b.height)).toBe(844);   // collée en bas de l'écran
+  // depuis Totaux, le « + » ouvre la saisie d'une séance dans le Journal
+  await page.click("#tab-totaux");
+  await expect(page.locator("#fab")).toHaveAttribute("aria-label", "Noter une séance");
+  await page.click("#fab");
+  await expect(page.locator("#tab-journal")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("form[data-form=seance]")).toBeVisible();
+  // clavier ouvert : la barre disparaît, puis revient
+  await page.focus("form[data-form=seance] [name=dist]");
+  await expect(barre).toBeHidden();
+  await page.locator("form[data-form=seance] [name=dist]").blur();
+  await expect(barre).toBeVisible();
+  // dans Records, le « + » note un temps
+  await page.click("#tab-records");
+  await expect(page.locator("#fab")).toHaveAttribute("aria-label", "Noter un temps");
+  await page.click("#fab");
+  await expect(page.locator("#pbAddWrap form")).toBeVisible();
 });
 
 test("manifeste et balises d'installation", async ({page, request}) => {
