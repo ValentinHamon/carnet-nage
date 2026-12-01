@@ -9,6 +9,8 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
 ## Design
 - [x] 1. En-tête centré sur l'objectif : une bande « 1500 m : estimé, cible, prochain test » à la place
       des 4 cases de totaux (les totaux restent dans l'onglet Totaux).
+      Revu le 01/12/2026 à la demande de Valentin : nage au total, course au total et nage de la semaine
+      restent au-dessus de la bande Objectif ; mois, vélo et nombre de séances sont dans Totaux.
 - [x] 2. Carte Objectif allégée : écart, date probable et prochaine action visibles ; le reste
       (Riegel, vitesse critique, repères, formules) dans « Comment c'est calculé », à déplier.
       Fait le 01/12/2026 : la barre montre où tu serais à 30:00 (1500 x 30:00 / T_1500 estimé) ;
