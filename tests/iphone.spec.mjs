@@ -305,6 +305,14 @@ test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", asy
   await page.evaluate(() => store.set("pb", "p5", {nage: "Crawl", dist: 400, bassin: 25, temps: 450, date: TODAY, note: ""}));
   await expect(c.locator("svg.chart")).toHaveCount(1);
   await expect(c.locator("svg.chart circle")).toHaveCount(2);
+  // date probable : 2 tests de 400 m à 10 jours d'écart ne suffisent pas (il en faut 14)
+  await expect(c).toContainText("Date probable : il faut un deuxième 400 m crawl chronométré en bassin 25 m");
+  // un 400 m plus ancien (8:10 il y a 24 jours) : 3 tests sur 24 jours, progression mesurée
+  await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 24); const p = n => String(n).padStart(2, "0");
+    store.set("pb", "p6", {nage: "Crawl", dist: 400, bassin: 25, temps: 490, date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, note: ""}); });
+  await expect(c.locator(".rep li", {hasText: "Date probable"})).toContainText(/Vers le \d+ \S+/);
+  await expect(c).toContainText("d'après 3 tests de 400 m");
+  await expect(c).toContainText("Fourchette : entre");
   const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   expect(iw).toBe(390);
   expect(sw).toBeLessThanOrEqual(iw);

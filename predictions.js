@@ -9,6 +9,7 @@
 //   Ratio de charge :   ratio = charge des 7 derniers jours / (charge des 28 derniers jours / 4)
 //   Objectif 1500 m :   écart = T_1500 estimé - temps cible ; allure cible /100 m = temps cible / 15
 //   Équivalent :        T_d = temps cible x (d / 1500) ^ 1,06   (Riegel inversé : le record sur d qui « vaut » la cible)
+//   Date probable :     jours = (T_1500 estimé - temps cible) / progression ; progression = - pente de T_1500 au fil des tests (même distance, même bassin)
 //
 // Modèles entraînés (analyse/export_modele.py -> modeles/<nom>.json) : modèle linéaire sur
 // variables normalisées, prediction = intercept + somme(coef_i x (x_i - moyenne_i) / ecart_type_i).
@@ -106,6 +107,49 @@
     return out;
   }
 
+  // Date probable de l'objectif : tendance linéaire des tests sur la même distance et dans le même bassin
+  // que la base de l'estimation (en général le 400 m). Chaque test donne T_1500 = T_d x (1500 / d) ^ 1,06.
+  //   progression (s/jour) = - pente de la droite des moindres carrés (jours, T_1500)
+  //   jours restants = (T_1500 estimé - temps cible) / progression, comptés depuis le dernier test
+  // Fourchette : exposants 1,04 et 1,08 et, à partir de 3 tests, progression ± 1 erreur-type.
+  // Une droite est optimiste : la progression ralentit en général à l'approche d'une limite.
+  const ECART_MIN = 14, HORIZON = 365;
+  function date1500(pbs, cible, aujourdHui, nage = "Crawl"){
+    const auj = aujourdHui || isoJ(new Date());
+    const t = temps1500(pbs, nage);
+    if(!t.ok) return {ok: false, manque: t.manque};
+    const {dist: d, bassin: b} = t.base, k = Math.pow(1500 / d, RIEGEL);
+    const parDate = new Map();   // un point par jour : le meilleur test du jour
+    for(const x of Object.values(pbs)) if(x && x.nage === nage && x.dist === d && (x.bassin ?? null) === (b ?? null) && x.temps > 0 && x.date)
+      parDate.set(x.date, Math.min(parDate.get(x.date) ?? Infinity, x.temps));
+    const pts = [...parDate].sort(([a], [c]) => a < c ? -1 : 1).map(([date, temps]) => ({date, temps, j: Date.parse(date) / JOUR, t1500: temps * k}));
+    const base = {base: t.base, n: pts.length, valeur: t.valeur};
+    const premier = pts[0], dernier = pts[pts.length - 1];
+    if(pts.length < 2 || dernier.j - premier.j < ECART_MIN){
+      const des = isoJ(new Date(Date.parse(premier.date) + ECART_MIN * JOUR + 12 * 3600000));
+      return {ok: false, ...base, des, manque: `un deuxième ${d} m ${nage.toLowerCase()} chronométré en bassin ${b} m`};
+    }
+    const n = pts.length, mj = pts.reduce((a, p) => a + p.j, 0) / n, mt = pts.reduce((a, p) => a + p.t1500, 0) / n;
+    const sxx = pts.reduce((a, p) => a + (p.j - mj) ** 2, 0);
+    const pente = pts.reduce((a, p) => a + (p.j - mj) * (p.t1500 - mt), 0) / sxx;
+    let se = 0;
+    if(n >= 3){ const sse = pts.reduce((a, p) => a + (p.t1500 - (mt + pente * (p.j - mj))) ** 2, 0); se = Math.sqrt(sse / (n - 2) / sxx); }
+    const prog = -pente;   // s gagnées par jour sur l'estimation du 1500 m
+    const res = {...base, ok: true, progression: prog * 7, erreur: se * 7, dernier: dernier.date, auj, premier: premier.date};
+    if(t.haut <= cible) return {...res, etat: "atteint"};
+    if(!(prog > 0)) return {...res, etat: "stagne"};
+    // date à laquelle une estimation (valeur, bas ou haut) passe sous la cible, au rythme r (s/jour)
+    const quand = (v, r) => {
+      if(v <= cible) return auj;
+      if(!(r > 0)) return null;
+      const j = (v - cible) / r; if(j > HORIZON) return null;
+      const dt = new Date(Date.parse(dernier.date) + Math.ceil(j) * JOUR + 12 * 3600000), iso = isoJ(dt);
+      return iso < auj ? auj : iso;
+    };
+    const date = quand(t.valeur, prog);
+    return {...res, etat: date ? "date" : "lointain", date, tot: quand(t.bas, prog + se), tard: quand(t.haut, prog - se)};
+  }
+
   // ---- modèles entraînés en Python (modeles/<nom>.json)
   const modeles = {};
   async function chargerModeles(){
@@ -125,6 +169,6 @@
     return {valeur: y, bas: y - e, haut: y + e, n: m.n_exemples};
   }
 
-  window.predictions = {temps1500, css, ratioCharge, objectif1500, historique1500, meilleurs, chargerModeles, predireLineaire, modeles,
+  window.predictions = {temps1500, css, ratioCharge, objectif1500, historique1500, date1500, meilleurs, chargerModeles, predireLineaire, modeles,
     constantes: {RIEGEL, RIEGEL_MIN, RIEGEL_MAX}};
 })();

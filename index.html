@@ -763,6 +763,24 @@ function courbeObjectif(hist, cible){
   s+=`<text x="${p.l}" y="${H-8}" text-anchor="start">${dateCourte(hist[0].date)}</text><text x="${W-p.r}" y="${H-8}" text-anchor="end">aujourd'hui</text>`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temps estimé sur 1500 m au fil des records, comparé à l'objectif de ${fmtMinSec(cible)}">${s}</svg>`;
 }
+// Date probable (predictions.date1500) : jours = (T_1500 estimé - cible) / progression, progression mesurée sur les tests de même distance
+const dateAn = s => dateCourte(s) + (D(s).getFullYear()!==D(TODAY).getFullYear() ? ` ${D(s).getFullYear()}` : "");
+function datePrevue(q){
+  if(!q.n) return "";   // pas d'estimation du tout : la carte dit déjà ce qui manque
+  const tests = `${q.n} test${q.n>1?"s":""} de ${q.base.dist} m`;
+  if(!q.ok) return `<p class="how"><b>Date probable</b> : il faut ${esc(q.manque)}${q.des>TODAY?` (à partir du ${dateAn(q.des)})`:""} pour mesurer ta vitesse de progression.</p>`;
+  if(q.etat==="atteint") return "";
+  const rythme = `${Math.round(q.progression)} s par semaine${q.erreur?` (± ${Math.round(q.erreur)})`:""} sur ton 1500 m estimé, d'après ${tests} (${dateCourte(q.premier)} au ${dateCourte(q.dernier)})`;
+  let val, det;
+  if(q.etat==="stagne"){ val="—"; det=`Pas de progression mesurée entre tes ${tests} (${dateCourte(q.premier)} au ${dateCourte(q.dernier)}).`; }
+  else if(q.etat==="lointain"){ val="Plus d'un an"; det=`Au rythme actuel : ${rythme}.`; }
+  else {
+    val = q.date===TODAY ? "Dès maintenant" : `Vers le ${dateAn(q.date)}`;
+    const f = q.tot===q.tard ? "" : `Fourchette : entre ${q.tot===TODAY?"aujourd'hui":`le ${dateAn(q.tot)}`} et ${q.tard?`le ${dateAn(q.tard)}`:"dans plus d'un an"}. `;
+    det = `${f}Progression : ${rythme}. Suppose que le rythme reste le même : en général, il ralentit.`;
+  }
+  return `<ul class="rep num"><li><span><b>Date probable</b></span><span>${val}</span></li></ul><p class="how">${det}</p>`;
+}
 function carteObjectif(P){
   const o=P.objectif1500(pbs, OBJECTIF_1500), hist=P.historique1500(pbs);
   const reperes=`<ul class="rep num">${o.reperes.map(r=>`<li><span>${r.dist} m en ${fmtMinSec(r.cible)}</span><span class="hint">${r.record?`ton record : ${fmtChrono(r.record.temps)}${r.record.temps<=r.cible?" ✓":""}`:"pas encore de record"}</span></li>`).join("")}</ul>`;
@@ -772,6 +790,7 @@ function carteObjectif(P){
   const t=o.estimation, c=P.css(pbs), cssOk=c.ok && c.t200.bassin===o.bassin;
   // Deux estimations côte à côte : Riegel (T_1500 = T_d x (1500/d)^1,06) et CSS (T_1500 ≈ allure CSS x 15)
   const deux = cssOk ? `<ul class="rep num"><li><span>Riegel (ton ${t.base.dist} m)</span><span>${fmtMinSec(t.valeur)}</span></li><li><span>Vitesse critique (${fmtPace(c.allure)} /100 m × 15)</span><span>${fmtMinSec(c.allure*15)}</span></li></ul>` : "";
+  const quand = datePrevue(P.date1500(pbs, OBJECTIF_1500, TODAY));
   const test = !t.depuis400
     ? `Prochain test : un 400 m crawl chronométré en bassin ${o.bassin} m. Il fiabilise l'estimation et donne ta vitesse critique (CSS).`
     : o.etat==="loin" ? `Prochain test : refaire un 400 m dans quelques semaines pour mesurer le chemin parcouru.` : `Prochain test : le 1500 m lui-même, pour confirmer.`;
@@ -779,6 +798,7 @@ function carteObjectif(P){
     <div class="best num${o.etat==="atteint"?" ok":""}">${o.etat==="atteint" ? "Atteint" : o.ecart>0 ? `${fmtMinSec(o.ecart)}<span class="lbl2">à gagner</span>` : `À portée`}</div>
     <div class="rng num">Estimé ${fmtMinSec(t.valeur)} (fourchette ${fmtMinSec(t.bas)} à ${fmtMinSec(t.haut)})${o.etat==="portee"?" · objectif dans la fourchette":""}</div>
     ${deux}
+    ${quand}
     <p class="how num">Allure à tenir : <b>${fmtPace(o.allureCible)} /100 m</b>. Allure estimée aujourd'hui : ${fmtPace(o.allureEstimee)} /100 m${o.gainPar100>0?`, soit ${Math.round(o.gainPar100)} s de moins par 100 m`:""}.</p>
     <p class="how">Records qui correspondent à ${fmtMinSec(OBJECTIF_1500)} sur 1500 m (bassin&nbsp;${o.bassin}&nbsp;m) :</p>${reperes}
     ${hist.length>1 ? courbeObjectif(hist, OBJECTIF_1500) : `<p class="how">La courbe de ton estimation apparaîtra au prochain record de 200 m ou plus.</p>`}
