@@ -6,6 +6,10 @@ description: Publier une nouvelle version du Carnet de nage (PWA) en s'assurant 
 # Déployer une nouvelle version
 
 1. Lancer le skill `verifier-iphone`. Ne pas déployer s'il échoue.
+   Faire relire par CodeRabbit (skill `code-review`) tout ce qui n'est pas encore publié :
+   `coderabbit review --agent --base-commit <hash de origin/main>`, plus `--uncommitted` s'il reste des
+   modifications. Corriger les remarques critical et major avant de déployer, et les autres si elles
+   sont justes. Relancer la revue après correction, puis signaler à Valentin ce qui reste.
 2. Incrémenter `CACHE_VERSION` dans `sw.js`, au format `carnet-vAAAAMMJJ-n`. Sans ça, l'iPhone continue
    à servir l'ancienne version depuis le cache.
 3. Le service worker doit :
