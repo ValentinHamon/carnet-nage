@@ -769,17 +769,21 @@ function carteObjectif(P){
   const titre=`<h2>Objectif : 1500 m en moins de ${fmtMinSec(OBJECTIF_1500)}</h2>`;
   if(!o.ok) return `<article class="panel pred obj">${titre}<p class="miss">Il manque ${esc(o.manque)} pour estimer ton 1500 m.</p>
     <p class="how">Allure à tenir : ${fmtPace(o.allureCible)} /100 m. Records qui correspondent à l'objectif (bassin&nbsp;${o.reperes[0].record?.bassin||25}&nbsp;m) :</p>${reperes}</article>`;
-  const t=o.estimation, test = !t.depuis400
+  const t=o.estimation, c=P.css(pbs), cssOk=c.ok && c.t200.bassin===o.bassin;
+  // Deux estimations côte à côte : Riegel (T_1500 = T_d x (1500/d)^1,06) et CSS (T_1500 ≈ allure CSS x 15)
+  const deux = cssOk ? `<ul class="rep num"><li><span>Riegel (ton ${t.base.dist} m)</span><span>${fmtMinSec(t.valeur)}</span></li><li><span>Vitesse critique (${fmtPace(c.allure)} /100 m × 15)</span><span>${fmtMinSec(c.allure*15)}</span></li></ul>` : "";
+  const test = !t.depuis400
     ? `Prochain test : un 400 m crawl chronométré en bassin ${o.bassin} m. Il fiabilise l'estimation et donne ta vitesse critique (CSS).`
     : o.etat==="loin" ? `Prochain test : refaire un 400 m dans quelques semaines pour mesurer le chemin parcouru.` : `Prochain test : le 1500 m lui-même, pour confirmer.`;
   return `<article class="panel pred obj">${titre}
     <div class="best num${o.etat==="atteint"?" ok":""}">${o.etat==="atteint" ? "Atteint" : o.ecart>0 ? `${fmtMinSec(o.ecart)}<span class="lbl2">à gagner</span>` : `À portée`}</div>
     <div class="rng num">Estimé ${fmtMinSec(t.valeur)} (fourchette ${fmtMinSec(t.bas)} à ${fmtMinSec(t.haut)})${o.etat==="portee"?" · objectif dans la fourchette":""}</div>
+    ${deux}
     <p class="how num">Allure à tenir : <b>${fmtPace(o.allureCible)} /100 m</b>. Allure estimée aujourd'hui : ${fmtPace(o.allureEstimee)} /100 m${o.gainPar100>0?`, soit ${Math.round(o.gainPar100)} s de moins par 100 m`:""}.</p>
     <p class="how">Records qui correspondent à ${fmtMinSec(OBJECTIF_1500)} sur 1500 m (bassin&nbsp;${o.bassin}&nbsp;m) :</p>${reperes}
     ${hist.length>1 ? courbeObjectif(hist, OBJECTIF_1500) : `<p class="how">La courbe de ton estimation apparaîtra au prochain record de 200 m ou plus.</p>`}
     <p class="next">${test}</p>
-    <p class="how">Formule de Riegel (exposant 1,06, fourchette 1,04 à 1,08) à partir de ton ${pbName(t.base)} en ${fmtChrono(t.base.temps)} (${dateCourte(t.base.date)}) · ${t.n} record utilisé.</p>
+    <p class="how">Formule de Riegel (exposant 1,06, fourchette 1,04 à 1,08) à partir de ton ${pbName(t.base)} en ${fmtChrono(t.base.temps)} (${dateCourte(t.base.date)}) · ${t.n} record utilisé.${cssOk?` Vitesse critique : CSS = (400 − 200) / (T_400 − T_200), avec ton 200 m (${fmtChrono(c.t200.temps)}) et ton 400 m (${fmtChrono(c.t400.temps)}) ; 1500 m ≈ allure CSS × 15.`:""}</p>
   </article>`;
 }
 function renderPredictions(){

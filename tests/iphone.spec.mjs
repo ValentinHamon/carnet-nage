@@ -295,6 +295,9 @@ test("carte Objectif 1500 m : écart, allure cible, équivalents et courbe", asy
   await expect(c).toContainText("2:00 /100 m");
   await expect(c).toContainText("200 m en 3:33");
   await expect(c).toContainText("400 m en 7:23");
+  // CSS = (400 - 200) / (470 - 222) = 0,806 m/s, soit 2:04 /100 m, donc 1500 m ≈ 2:04 x 15 = 31:00
+  await expect(c).toContainText("Riegel (ton 400 m)31:48");
+  await expect(c).toContainText("Vitesse critique (2:04 /100 m × 15)31:00");
   // le 400 m est le plus ancien record utile : un seul point, pas encore de courbe
   await expect(c.locator("svg.chart")).toHaveCount(0);
   await expect(c).toContainText("La courbe de ton estimation apparaîtra");
