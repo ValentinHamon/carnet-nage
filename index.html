@@ -80,8 +80,14 @@ form.f h2{grid-column:1/-1}
 .pb.new{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 35%,transparent)}
 .pb h3 .pill{font-family:Barlow,sans-serif;vertical-align:3px;margin-left:4px}
 .hint{font-size:12px;color:var(--muted)}
-.f label.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:44px;accent-color:var(--swim,#1C7FA6)}
-.f label.chk input{width:22px;height:22px;margin:0;flex:none}
+.types-det{margin-top:18px}
+.linkbtn{font:inherit;color:var(--lane);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;min-height:44px}
+.types-det>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--lane)}
+.types-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.types-list li{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;background:var(--surface-2)}
+.types-list .t-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.types-list .t-det{margin:6px 0 0;font-size:13px;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.types-list .btnrow{margin-top:8px}
 .seg{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}
 .seg button{font:600 14px Barlow,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--c,var(--lane));border-color:var(--c,var(--lane));color:var(--bg)}
@@ -203,6 +209,7 @@ svg.chart text{fill:var(--muted);font:12px Barlow,sans-serif}
   <section id="view-journal" role="tabpanel" aria-labelledby="tab-journal">
     <div id="addWrap"></div>
     <div id="journal"></div>
+    <div id="typesWrap"></div>
   </section>
 
   <section id="view-totaux" role="tabpanel" aria-labelledby="tab-totaux" hidden>
@@ -289,7 +296,7 @@ const isKm = s => s==="Course" || s==="Vélo";
 const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 const MOISC = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const JOURS = ["dim","lun","mar","mer","jeu","ven","sam"];
-const seances = {}, pbs = {};
+const seances = {}, pbs = {}, types = {};   // types : séances types collées par Valentin
 let addOpen = false, editId = null, pbOpen = false, confirmDel = null, chartSport = "Natation", newSport = "Natation";
 const $ = s => document.querySelector(s);
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -331,10 +338,11 @@ function flat(){ const out=[];
 const multiTotal = x => (x.segments||[]).reduce((a,g)=>a+(g.duree||0),0) + (x.transitions||0);
 
 // ---- persistence (store.js : cache local, file hors ligne, Supabase)
-function lsLoad(){ Object.assign(seances, store.list("seances")); Object.assign(pbs, store.list("pb")); }
+function lsLoad(){ Object.assign(seances, store.list("seances")); Object.assign(pbs, store.list("pb")); Object.assign(types, store.list("types")); }
 let stT; function status(t){ $("#status").textContent=t; clearTimeout(stT); stT=setTimeout(()=>$("#status").textContent="",3000); }
 async function save(coll, id, obj){
-  if(obj) (coll==="seances"?seances:pbs)[id]=obj; else delete (coll==="seances"?seances:pbs)[id];
+  const loc={seances, pb:pbs, types}[coll];
+  if(obj) loc[id]=obj; else delete loc[id];
   render();
   const r = await (obj ? store.set(coll,id,obj) : store.delete(coll,id));
   if(r.ok) status(obj?"Enregistré.":"Supprimé.");
@@ -387,7 +395,6 @@ function seanceForm(x, id){
     <details class="full det" ${x.titre?"":""}><summary>Détail de la séance${x.titre?" ✓":" (facultatif)"}</summary>
       <textarea id="f-tit-${id||"n"}" name="titre" rows="4" placeholder="Échauffement, séries, retour au calme…">${esc(x.titre||"")}</textarea></details>
     <label class="full">Note<textarea id="f-note-${id||"n"}" name="note" rows="2" placeholder="Sensations, temps de passage…">${esc(x.note||"")}</textarea></label>
-    <label class="full chk"><input type="checkbox" name="modele" value="1" ${x.modele?"checked":""}>Séance type : la proposer dans « Reprendre une séance »</label>
     <p class="hint full">Durée : 1h15, 1h, 45 min, 32 min 10 ou simplement 45 (minutes).${sp==="Natation"&&x.dist&&x.duree?` Allure séance : ${fmtPace(x.duree/x.dist*100)} /100 m, repos compris.`:""}</p>
     <div class="btnrow"><button class="save" type="submit">${id?"Enregistrer":"Ajouter"}</button>
       ${id?"":`<button class="ghost" type="submit" name="next" value="1">Ajouter et noter une autre</button>`}
@@ -421,23 +428,65 @@ function readSegs(form){ const fd=new FormData(form), out=[];
   return out; }
 function nextAfterLast(){ const ds=Object.values(seances).map(x=>x.date).filter(d=>d<=TODAY).sort(); if(!ds.length) return null;
   const d=D(ds[ds.length-1]); d.setDate(d.getDate()+1); const n=isoD(d); return n<AVHIER ? n : null; }
+// Séances types : uniquement celles que Valentin a collées dans « Mes séances types » (jamais déduites du journal)
 function modeles(){
-  const seen=new Map();
-  Object.values(seances).sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{
-    if(!x.modele) return; // seules les séances cochées « Séance type » sont proposées
-    const label = (x.nom||"").trim() || (x.dist ? distLabel(x) : x.sport);
-    const k=x.sport+"|"+label.toLowerCase(); if(!seen.has(k)) seen.set(k,{...x, n:1}); else seen.get(k).n++;
-  });
-  return [...seen.values()];
+  return Object.entries(types).map(([id,x])=>({...x, id}))
+    .sort((a,b)=>(a.nom||"").localeCompare(b.nom||"", "fr", {numeric:true, sensitivity:"base"}));
 }
 function reprendreSelect(){
-  const m=modeles(); if(!m.length) return `<p class="hint full">Pour retrouver une séance ici, coche « Séance type » quand tu la notes ou la modifies.</p>`;
-  return `<label class="full">Reprendre une séance déjà faite<select id="f-rep" data-act-change="reprendre">
+  const m=modeles();
+  if(!m.length) return `<p class="hint full">Tes séances types apparaîtront ici. <button type="button" class="linkbtn" data-act="topen">Ajouter mes séances types</button></p>`;
+  return `<label class="full">Reprendre une séance type<select id="f-rep" data-act-change="reprendre">
     <option value="">Choisir…</option>
-    ${m.map((x,i)=>`<option value="${i}">${esc(x.nom||x.sport)} · ${x.sport==="Multi"?(x.segments||[]).map(g=>g.dist?distLabel(g):g.sport).join(" + "):x.dist?distLabel(x):x.sport}</option>`).join("")}
+    ${m.map((x,i)=>`<option value="${i}">${esc(x.nom)}${x.dist?` · ${distLabel(x)}`:""}</option>`).join("")}
   </select></label>`;
 }
+// préremplit « Nouvelle séance » depuis une séance type ; la date et l'effort déjà choisis sont gardés
+function reprendre(x, keep={}){
+  draft={sport:x.sport, date:keep.date||TODAY, nom:x.nom||"", titre:x.titre||"", dist:x.dist??null, duree:null, effort:keep.effort??null, note:""};
+  newSport=x.sport; editId=null; confirmDel=null; addOpen=true; renderJournal();
+  $("#addWrap").scrollIntoView({block:"start"}); $(x.dist!=null ? "#f-dur-n" : "#f-dist-n")?.focus();
+  status(`« ${x.nom} » repris : ajuste la distance si besoin, puis la durée et l'effort.`);
+}
+
+// ---- mes séances types (section en bas du journal)
+document.addEventListener("toggle", ev=>{ if(ev.target.id==="typesDet") typesOpen=ev.target.open; }, true);
+const TYPE_SPORTS = ["Natation","Course","Vélo","Force","Autre"];
+let typesOpen = false, typeEdit = null, typeDraft = null;   // typeEdit : null, "new" ou l'id modifié
+function typeForm(x, id){
+  const sp=x.sport, run=isKm(sp), nodist=sp==="Force", k=id||"new";
+  const distVal = x.distTxt!=null ? x.distTxt : x.dist!=null ? (run ? x.dist/1000 : x.dist) : "";
+  return `<form class="f" data-form="type" data-id="${id||""}">
+    <div class="seg full" role="group" aria-label="Sport">${TYPE_SPORTS.map(s=>`<button type="button" data-act="tsport" data-v="${s}" aria-pressed="${s===sp}" style="--c:${SPORTS[s]}">${SPORT_LBL[s]||s}</button>`).join("")}</div>
+    <label class="full">Détail (colle ici ta séance)<textarea id="t-tit-${k}" name="titre" rows="7" placeholder="200 échauffement&#10;4 × 100 crawl, 20 s de repos&#10;…">${esc(x.titre||"")}</textarea></label>
+    <label>Nom<input id="t-nom-${k}" name="nom" type="text" maxlength="40" placeholder="Si vide : 1re ligne" value="${esc(x.nom||"")}"></label>
+    ${nodist?"":`<label>Distance (${run?"km":"m"})<input id="t-dist-${k}" name="dist" type="number" inputmode="decimal" min="0" step="${run?"0.01":"25"}" value="${esc(distVal)}"></label>`}
+    <div class="btnrow"><button class="save" type="submit">${id?"Enregistrer":"Ajouter la séance type"}</button>
+      <button class="ghost" type="button" data-act="tcancel">Annuler</button>
+      ${id?`<button class="danger" type="button" data-act="tdel" data-id="${id}">${confirmDel==="t:"+id?"Confirmer la suppression":"Supprimer"}</button>`:""}</div>
+  </form>`;
+}
+function readTypeDraft(f, base){ const fd=new FormData(f), o={...base};
+  for(const k of ["nom","titre"]) if(fd.has(k)) o[k]=fd.get(k);
+  if(fd.has("dist")) o.distTxt=fd.get("dist");
+  return o; }
+function renderTypes(){
+  const el=$("#typesWrap"); if(!el) return;
+  const m=modeles();
+  el.innerHTML = `<details class="panel types-det" id="typesDet" ${typesOpen||typeEdit?"open":""}>
+    <summary>Mes séances types (${m.length})</summary>
+    <p class="hint">Elles seules sont proposées dans « Reprendre une séance type ». Modifier ou supprimer une séance type ne touche à aucune séance du journal.</p>
+    ${m.length?`<ul class="types-list">${m.map(x=>`<li style="--c:${SPORTS[x.sport]||"var(--other)"}">
+      ${typeEdit===x.id ? typeForm(typeDraft, x.id) : `<div class="t-head"><b>${esc(x.nom)}</b><span class="num">${x.dist?distLabel(x):esc(SPORT_LBL[x.sport]||x.sport)}</span></div>
+      ${x.titre?`<p class="t-det">${esc(x.titre)}</p>`:""}
+      <div class="btnrow"><button class="save" type="button" data-act="tuse" data-id="${x.id}">Noter cette séance</button>
+        <button class="ghost" type="button" data-act="tedit" data-id="${x.id}">Modifier</button></div>`}
+    </li>`).join("")}</ul>`:""}
+    ${typeEdit==="new" ? `<div class="panel" style="margin-top:10px">${typeForm(typeDraft,null)}</div>` : `<button class="ghost" type="button" data-act="tnew" style="margin-top:10px;width:100%">+ Ajouter une séance type</button>`}
+  </details>`;
+}
 function renderJournal(){
+  renderTypes();
   $("#addWrap").innerHTML = addOpen ? `<div class="panel">${seanceForm(draft,null)}</div>` : `<button class="addbtn" data-act="nopen">+ Noter une séance</button>`;
   const list = Object.entries(seances).sort((a,b)=>b[1].date.localeCompare(a[1].date) || (b[1].created||"").localeCompare(a[1].created||""));
   if(!list.length){ $("#journal").innerHTML = `<p class="empty">Aucune séance pour l'instant. Note ta première avec le bouton ci-dessus.</p>`; return; }
@@ -716,7 +765,6 @@ window.predictions.chargerModeles().then(()=>{ if(!$("#view-predictions").hidden
 function initMulti(d){ if(d.sport==="Multi" && !(d.segments&&d.segments.length)){ d.segments=PRESETS.Triathlon.map(s=>({sport:s})); d.preset="Triathlon"; if(!d.nom) d.nom="Triathlon"; } return d; }
 function readDraft(form, base){ const fd=new FormData(form), o={...base};
   for(const k of ["date","titre","note","nom"]) if(fd.has(k)) o[k]=fd.get(k);
-  if(form.elements.modele) o.modele = !!form.elements.modele.checked;
   if(fd.has("effort")) o.effort = fd.get("effort") ? +fd.get("effort") : null;
   if(fd.has("dist")) o.distTxt=fd.get("dist"); if(fd.has("duree")) o.dureeTxt=fd.get("duree");
   if(fd.has("seg-sport-0")||o.sport==="Multi"){ o.segments=readSegs(form); if(fd.has("transitions")) o.transTxt=fd.get("transitions"); }
@@ -727,6 +775,14 @@ document.addEventListener("click", ev=>{
     f.querySelectorAll("[data-act=qdate]").forEach(x=>x.setAttribute("aria-pressed", x===b)); return; }
   if(a==="eff"){ const f=b.closest("form"), inp=f.querySelector("[name=effort]"), on=b.getAttribute("aria-pressed")==="true";
     inp.value = on ? "" : b.dataset.v; f.querySelectorAll("[data-act=eff]").forEach(x=>x.setAttribute("aria-pressed", !on && x===b)); return; }
+  if(a==="topen"){ typesOpen=true; typeEdit="new"; typeDraft={sport:"Natation"}; confirmDel=null; renderTypes(); $("#typesWrap").scrollIntoView({block:"start"}); $("#t-tit-new")?.focus(); return; }
+  if(a==="tnew"){ typesOpen=true; typeEdit="new"; typeDraft={sport:"Natation"}; confirmDel=null; renderTypes(); $("#t-tit-new")?.focus(); return; }
+  if(a==="tedit"){ typesOpen=true; typeEdit=b.dataset.id; typeDraft={...types[b.dataset.id]}; confirmDel=null; renderTypes(); return; }
+  if(a==="tcancel"){ typeEdit=null; confirmDel=null; renderTypes(); return; }
+  if(a==="tsport"){ const f=b.closest("form"); typeDraft={...readTypeDraft(f,typeDraft), sport:b.dataset.v, distTxt:""}; renderTypes(); return; }
+  if(a==="tuse"){ const x=types[b.dataset.id]; if(x) reprendre(x); return; }
+  if(a==="tdel"){ const id=b.dataset.id; if(confirmDel!=="t:"+id){ confirmDel="t:"+id; renderTypes(); return; }
+    confirmDel=null; typeEdit=null; save("types",id,null); return; }
   if(a==="nopen"){ addOpen=true; draft={sport:newSport}; renderJournal(); $("#f-date-n")?.focus(); }
   if(a==="ncancel"){ addOpen=false; renderJournal(); }
   if(a==="nsport"){ const f=b.closest("form"); const keep=readDraft(f,draft); draft=initMulti({...keep, sport:b.dataset.v, dist:null, duree:parseDuree(keep.dureeTxt)}); newSport=b.dataset.v; renderJournal(); }
@@ -768,14 +824,22 @@ document.addEventListener("change", ev=>{
   const t=ev.target;
   if(t.dataset && t.dataset.seg!=null){ const f=t.closest("form"), isEdit=!!f.dataset.id, d=readDraft(f, isEdit?editDraft:draft);
     const g=d.segments[+t.dataset.seg]; g.distTxt=""; if(isEdit) editDraft=d; else draft=d; renderJournal(); return; }
-  if(t.id==="f-rep" && t.value!==""){ const x=modeles()[+t.value], f=t.closest("form"), keep=readDraft(f,draft);
-    draft={sport:x.sport, date:keep.date, nom:x.nom, titre:x.titre||"", dist:x.dist, duree:null, effort:keep.effort, note:"",
-      segments: x.segments ? x.segments.map(g=>({sport:g.sport, dist:g.dist})) : undefined};
-    newSport=x.sport; renderJournal(); $("#f-dur-n")?.focus(); status(`« ${x.nom||x.sport} » repris : ajoute la durée et l'effort.`); return; } if(t.name!=="date") return; const f=t.closest("form");
+  if(t.id==="f-rep" && t.value!==""){ const x=modeles()[+t.value]; if(x) reprendre(x, readDraft(t.closest("form"),draft)); return; } if(t.name!=="date") return; const f=t.closest("form");
   f.querySelectorAll("[data-act=qdate]").forEach(x=>x.setAttribute("aria-pressed", (x.dataset.d||daysAgo(+x.dataset.v))===t.value));
 });
 document.addEventListener("submit", ev=>{
   const f=ev.target; ev.preventDefault(); const fd=new FormData(f);
+  if(f.dataset.form==="type"){
+    const id=f.dataset.id||null, sport=typeDraft.sport, titre=(fd.get("titre")||"").trim();
+    const nom=((fd.get("nom")||"").trim() || (titre.split("\n").find(l=>l.trim())||"").trim()).slice(0,40);
+    if(!nom){ status("Donne un nom ou colle le détail de la séance."); return; }
+    const raw=fd.get("dist"); let dist = raw===null||raw==="" ? null : Number(String(raw).replace(",","."));
+    if(dist!=null && !(dist>=0)){ status("Distance illisible."); return; }
+    if(dist!=null && isKm(sport)) dist=Math.round(dist*1000);
+    const obj={nom, sport, dist, titre, created: id ? (types[id].created||new Date().toISOString()) : new Date().toISOString()};
+    typeEdit=null; typesOpen=true;
+    save("types", id||newId(), obj); return;
+  }
   if(f.dataset.form==="seance"){
     const id=f.dataset.id||null, base=id?editDraft:draft, sport=base.sport;
     let segments=null, transitions=null;
@@ -794,7 +858,6 @@ document.addEventListener("submit", ev=>{
     if(dist!=null && isKm(sport)) dist=Math.round(dist*1000);
     const obj={date:fd.get("date")||TODAY, sport, dist, duree:dur, effort: fd.get("effort") ? +fd.get("effort") : null,
       nom:(fd.get("nom")||"").trim(), titre:(fd.get("titre")||"").trim(), note:(fd.get("note")||"").trim(),
-      ...(fd.get("modele") ? {modele:true} : {}),
       ...(sport==="Multi" ? {segments, transitions, preset: base.preset||null} : {}),
       created: id ? (seances[id].created||new Date().toISOString()) : new Date().toISOString()};
     if(id){ editId=null; save("seances",id,obj); }
@@ -902,14 +965,14 @@ document.addEventListener("click", async ev=>{
 });
 
 {
-  const busy = () => addOpen || editId || pbOpen || pbEdit;
+  const busy = () => addOpen || editId || pbOpen || pbEdit || typeEdit;
   const sync = (coll, local) => store.subscribe(coll, docs=>{
     for(const k of Object.keys(local)) delete local[k];
     Object.assign(local, docs);
     renderHeader();
     if(!busy()) render(); else { if(!$("#view-totaux").hidden) renderTotaux(); }
   });
-  sync("seances", seances); sync("pb", pbs);
+  sync("seances", seances); sync("pb", pbs); sync("types", types);
   store.subscribe("seances", renderData); store.subscribe("pb", renderData);
   store.onStatus(s=>{ if(s==="erreur") status("Synchronisation indisponible. Tes données restent sur cet appareil."); });
   store.demarrer(); renderData();

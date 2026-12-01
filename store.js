@@ -1,6 +1,7 @@
 // store.js : seul accès aux données du Carnet de nage.
 // Remplace window.claude.use("db"). Cache local (localStorage) + file d'attente hors ligne,
-// synchronisée avec Supabase (tables seances et pb, RLS par propriétaire).
+// synchronisée avec Supabase (tables seances, pb et types, RLS par propriétaire).
+// types = séances types collées par Valentin, proposées dans « Reprendre une séance ».
 //
 //   store.list(coll)          -> {id: doc}  (synchrone, depuis le cache)
 //   store.get(coll, id)       -> doc | undefined
@@ -14,22 +15,26 @@
 //   store.demarrer()
 (function(){
   "use strict";
-  const LS = {seances:"carnet-s", pb:"carnet-pb"};
+  const LS = {seances:"carnet-s", pb:"carnet-pb", types:"carnet-types"};
   const QKEY = "carnet-file", UIDKEY = "carnet-sync-uid";
-  const COLLS = ["seances","pb"];
+  const COLLS = ["seances","pb","types"];
   // Colonnes SQL (hors user_id, id, extra, updated, deleted). Tout autre champ va dans `extra`.
   const COLS = {
     seances: ["date","sport","dist","duree","effort","nom","titre","note","segments","transitions","preset","source","ext_id","created"],
-    pb: ["nage","dist","bassin","temps","date","note"]
+    pb: ["nage","dist","bassin","temps","date","note"],
+    types: ["nom","sport","dist","titre","created"]
   };
+  // Table absente (migration types pas encore lancée) : on garde en local sans bloquer seances et pb.
+  let typesAbsente = false;
+  const tableAbsente = (coll, e) => (typesAbsente = coll === "types" && !!e && (e.code === "PGRST205" || e.code === "42P01"));
 
   const readLS = (k, def) => { try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; }catch(e){ return def; } };
   const writeLS = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ console.warn("[store] écriture locale impossible", e); } };
 
-  const cache = {seances: readLS(LS.seances, {}), pb: readLS(LS.pb, {})};
+  const cache = {seances: readLS(LS.seances, {}), pb: readLS(LS.pb, {}), types: readLS(LS.types, {})};
   // queue : {"coll/id": {op: "set" | "del" | "ins", n}} ; "ins" = insérer seulement si absent du serveur
   let queue = readLS(QKEY, {}), seq = 0;
-  const subs = {seances: new Set(), pb: new Set()}, statusSubs = new Set();
+  const subs = {seances: new Set(), pb: new Set(), types: new Set()}, statusSubs = new Set();
   let client = null, user = null, status = "local", channel = null;
 
   const saveCache = coll => writeLS(LS[coll], cache[coll]);
@@ -50,6 +55,7 @@
     }
     for(const k of COLS[coll]) if(!(k in row)) row[k] = null;
     if(coll === "seances"){ if(!row.source) row.source = "manuel"; if(!row.created) row.created = new Date().toISOString(); }
+    if(coll === "types" && !row.created) row.created = new Date().toISOString();
     row.extra = Object.keys(extra).length ? extra : null;
     return row;
   }
@@ -105,12 +111,12 @@
           if(!doc){ if(queue[k] === item) delete queue[k]; saveQueue(); continue; }
           r = await t.upsert(toRow(coll, id, doc, user.id), {onConflict: "user_id,id", ignoreDuplicates: item.op === "ins"});
         }
-        if(r.error) throw r.error;
+        if(r.error){ if(tableAbsente(coll, r.error)){ console.warn("[store] table types absente : gardé sur cet appareil"); continue; } throw r.error; }
         if(queue[k] && queue[k].n === item.n) delete queue[k];   // pas modifié pendant l'envoi
         saveQueue();
       }
       await pull();
-      setStatus(enAttente() ? "synchro" : "à jour");
+      setStatus(Object.keys(queue).some(k => !(typesAbsente && k.startsWith("types/"))) ? "synchro" : "à jour");
       return {ok: true};
     }catch(e){
       console.warn("[store] synchronisation impossible", e);
@@ -123,10 +129,11 @@
       const rows = [];
       for(let from = 0; ; from += 1000){
         const {data, error} = await client.from(coll).select("*").eq("deleted", false).order("id").range(from, from + 999);
-        if(error) throw error;
+        if(error){ if(tableAbsente(coll, error)){ rows.absente = true; break; } throw error; }
         rows.push(...data);
         if(data.length < 1000) break;
       }
+      if(rows.absente) continue;
       const next = {};
       for(const row of rows) next[row.id] = fromRow(coll, row);
       // ce qui attend encore d'être envoyé garde sa version locale
@@ -153,21 +160,24 @@
   const isoJour = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   function exporter(){
     return {exporte_le: isoJour(new Date()), source: "Carnet de nage (PWA)",
-      seances: JSON.parse(JSON.stringify(cache.seances)), pb: JSON.parse(JSON.stringify(cache.pb))};
+      seances: JSON.parse(JSON.stringify(cache.seances)), pb: JSON.parse(JSON.stringify(cache.pb)),
+      types: JSON.parse(JSON.stringify(cache.types))};
   }
   const proche = (a, b, tol, rel) => (a == null || b == null) ? (a == null && b == null) : Math.abs(a - b) <= (rel ? tol * Math.max(a, b) : tol);
   // règle du skill migrer-donnees : même date, même sport, distance à 5 % près, durée à 2 min près
   const doublon = {
     seances: (x, y) => x.date === y.date && x.sport === y.sport && proche(x.dist, y.dist, .05, true) && proche(x.duree, y.duree, 120),
-    pb: (x, y) => x.nage === y.nage && x.dist === y.dist && (x.bassin ?? null) === (y.bassin ?? null) && x.date === y.date && proche(x.temps, y.temps, .005)
+    pb: (x, y) => x.nage === y.nage && x.dist === y.dist && (x.bassin ?? null) === (y.bassin ?? null) && x.date === y.date && proche(x.temps, y.temps, .005),
+    types: (x, y) => x.sport === y.sport && (x.nom || "").trim().toLowerCase() === (y.nom || "").trim().toLowerCase()
   };
   const valide = {
     seances: x => x && typeof x === "object" && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && SPORTS.includes(x.sport),
-    pb: x => x && typeof x === "object" && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && NAGES.includes(x.nage) && x.dist > 0 && x.temps > 0
+    pb: x => x && typeof x === "object" && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && NAGES.includes(x.nage) && x.dist > 0 && x.temps > 0,
+    types: x => x && typeof x === "object" && typeof x.nom === "string" && x.nom.trim() !== "" && SPORTS.includes(x.sport) && x.sport !== "Multi"
   };
   function analyserImport(d){
     if(!d || typeof d !== "object" || typeof d.seances !== "object" || typeof d.pb !== "object") throw new Error("Ce fichier n'est pas un export du Carnet de nage.");
-    const a = {exporte_le: d.exporte_le || null, nouveaux: {seances: {}, pb: {}}, doublons: [], deja: 0, differents: 0, invalides: 0};
+    const a = {exporte_le: d.exporte_le || null, nouveaux: {seances: {}, pb: {}, types: {}}, doublons: [], deja: 0, differents: 0, invalides: 0};
     for(const coll of COLLS) for(const [id, doc] of Object.entries(d[coll] || {})){
       if(!valide[coll](doc)){ a.invalides++; continue; }
       const ici = cache[coll][id];
@@ -179,7 +189,7 @@
     return a;
   }
   function appliquerImport(a, avecDoublons){
-    const lot = {seances: {...a.nouveaux.seances}, pb: {...a.nouveaux.pb}};
+    const lot = {seances: {...a.nouveaux.seances}, pb: {...a.nouveaux.pb}, types: {...a.nouveaux.types}};
     if(avecDoublons) for(const x of a.doublons) lot[x.coll][x.id] = x.doc;
     let n = 0;
     for(const coll of COLLS){

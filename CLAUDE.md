@@ -24,8 +24,11 @@ Elle s'utilise presque uniquement sur iPhone, depuis l'écran d'accueil. Interfa
 - Une nouvelle fonction doit accélérer la saisie ou servir cet objectif.
 
 ## Séances types
-- Un champ `modele` (booléen, rangé dans `extra`) marque les séances que Valentin coche « Séance type ».
-  Seules celles-ci sont proposées dans « Reprendre une séance ». Ne jamais les déduire automatiquement.
+- Table `types` (`nom`, `sport` sans Multi, `dist` en m, `titre` = détail collé depuis la note de Valentin),
+  section « Mes séances types » en bas du Journal. Seules ces séances sont proposées dans
+  « Reprendre une séance type ». Ne jamais les déduire du journal : une séance faite peut différer.
+- Indépendante de `seances` : la modifier ou la supprimer ne touche aucune séance, et elle n'entre
+  dans aucun total.
 
 ## Règles
 - JS vanilla, sans framework. Toute nouvelle dépendance doit être justifiée.

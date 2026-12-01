@@ -23,8 +23,8 @@ const UID = "00000000-0000-4000-8000-000000000001";
 
 // ---- faux Supabase : session valide, REST en mémoire, temps réel muet
 function jwt(payload){ const b = o => Buffer.from(JSON.stringify(o)).toString("base64url"); return `${b({alg:"HS256",typ:"JWT"})}.${b(payload)}.sig`; }
-async function fauxSupabase(context, {connecte = true} = {}){
-  const db = {seances: {}, pb: {}};
+async function fauxSupabase(context, {connecte = true, sansTypes = false} = {}){
+  const db = {seances: {}, pb: {}, ...(sansTypes ? {} : {types: {}})};
   const exp = Math.floor(Date.now() / 1000) + 3600;
   await context.route(/\/config\.js$/, r => r.fulfill({contentType: "text/javascript",
     body: 'window.CARNET_CONFIG={supabaseUrl:"https://faux.supabase.co",supabaseAnonKey:"sb_publishable_faux"};'}));
@@ -35,6 +35,8 @@ async function fauxSupabase(context, {connecte = true} = {}){
   await context.route(/\.supabase\.co\/rest\/v1\//, async r => {
     const req = r.request(), url = new URL(req.url()), table = url.pathname.split("/").pop();
     const rows = db[table];
+    // table pas encore créée (migration types non lancée) : même réponse que PostgREST
+    if(!rows) return r.fulfill({status: 404, json: {code: "PGRST205", message: `Could not find the table 'public.${table}' in the schema cache`}});
     if(req.method() === "GET") return r.fulfill({json: Object.values(rows).filter(x => !x.deleted).sort((a, b) => a.id < b.id ? -1 : 1)});
     if(req.method() === "POST"){
       const ignorer = /ignore-duplicates/.test(req.headers()["prefer"] || "");
@@ -205,41 +207,78 @@ test("« Refaire aujourd'hui » préremplit une nouvelle séance sans toucher l'
   expect(vraiesErreurs(erreurs, false)).toEqual([]);
 });
 
-test("« Reprendre une séance » ne propose que les séances types cochées", async ({page, context}) => {
-  await fauxSupabase(context, {connecte: false});
+test.describe("séances types", () => {
+test.use({serviceWorkers: "block"});
+
+test("collée dans « Mes séances types », reprise puis adaptée, la séance type reste intacte", async ({page, context}) => {
+  const db = await fauxSupabase(context);
   await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, EXEMPLE);
   const erreurs = surveiller(page);
   await page.goto("./");
   const add = page.locator("#addWrap form[data-form=seance]");
 
-  // aucune séance cochée : pas de menu, seulement l'explication (« Triathlon » a un nom mais n'est pas cochée)
+  // aucune séance type : le menu n'existe pas, même si des séances du journal ont un nom
   await page.click("[data-act=nopen]");
   await expect(page.locator("#f-rep")).toHaveCount(0);
-  await expect(add).toContainText("coche « Séance type »");
-  await page.click("[data-act=ncancel]");
+  await add.locator("[data-act=topen]").click();
 
-  // Valentin coche « Séance type » sur la séance a et la nomme
-  await page.click("[data-act=eopen][data-id=a]");
-  const ed = page.locator("#journal form[data-id=a]");
-  await ed.locator("[name=nom]").fill("Pyramide 2200");
-  await ed.locator("[name=modele]").check();
-  await ed.locator("button[type=submit]").first().click();
-  expect((await page.evaluate(() => store.get("seances", "a"))).modele).toBe(true);
+  // Valentin colle sa séance : le nom vient de la 1re ligne
+  const tf = page.locator("#typesWrap form[data-form=type]");
+  await tf.locator("[name=titre]").fill("Pyramide\n200 échauffement\n100-200-300-400-300-200-100\n200 retour au calme");
+  await tf.locator("[name=dist]").fill("2000");
+  await tf.locator("button[type=submit]").click();
+  await expect(page.locator(".types-list li")).toHaveCount(1);
+  await expect(page.locator("#typesDet summary")).toHaveText("Mes séances types (1)");
+  const [tid, type] = Object.entries(await page.evaluate(() => store.list("types")))[0];
+  expect([type.nom, type.sport, type.dist]).toEqual(["Pyramide", "Natation", 2000]);
+  await expect.poll(() => db.types[tid]?.nom).toBe("Pyramide");
 
-  // le menu ne propose qu'elle ; on la reprend en ajoutant 200 m
-  await page.click("[data-act=nopen]");
-  await expect(page.locator("#f-rep option")).toHaveCount(2);
+  // le menu la propose ; on la reprend en ajoutant 200 m
   await page.selectOption("#f-rep", "0");
-  await expect(add.locator("[name=dist]")).toHaveValue("2200");
-  await expect(add.locator("[name=modele]")).not.toBeChecked();
-  await add.locator("[name=dist]").fill("2400");
-  await add.locator("[name=duree]").fill("1h");
+  await expect(add.locator("[name=dist]")).toHaveValue("2000");
+  await expect(add.locator("[name=titre]")).toHaveValue(/100-200-300/);
+  await add.locator("[name=dist]").fill("2200");
+  await add.locator("[name=duree]").fill("50 min");
+  await add.locator("[data-act=eff][data-v='6']").click();
   await add.locator("button[type=submit]").first().click();
   const tout = await page.evaluate(() => store.list("seances"));
   const nouvelle = Object.entries(tout).find(([id]) => !(id in EXEMPLE[0]))[1];
-  expect([nouvelle.nom, nouvelle.dist, nouvelle.duree, nouvelle.modele]).toEqual(["Pyramide 2200", 2400, 3600, undefined]);
-  expect(tout.a.dist).toBe(2200);   // la séance type reste intacte
+  expect([nouvelle.nom, nouvelle.dist, nouvelle.duree, nouvelle.effort]).toEqual(["Pyramide", 2200, 3000, 6]);
+  expect((await page.evaluate(id => store.get("types", id), tid)).dist).toBe(2000);
+
+  // « Noter cette séance » depuis la liste préremplit aussi
+  await page.click(`[data-act=tuse][data-id="${tid}"]`);
+  await expect(add.locator("[name=dist]")).toHaveValue("2000");
+  await page.click("[data-act=ncancel]");
+
+  // suppression en deux temps ; les séances du journal ne bougent pas
+  const n = Object.keys(await page.evaluate(() => store.list("seances"))).length;
+  await page.click(`[data-act=tedit][data-id="${tid}"]`);
+  await page.click(`[data-act=tdel][data-id="${tid}"]`);
+  await page.click(`[data-act=tdel][data-id="${tid}"]`);
+  await expect(page.locator(".types-list li")).toHaveCount(0);
+  expect(Object.keys(await page.evaluate(() => store.list("seances")))).toHaveLength(n);
+  await expect.poll(() => db.types[tid]?.deleted).toBe(true);
   expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
+test("sans la table types côté Supabase, les séances se synchronisent quand même", async ({page, context}) => {
+  const db = await fauxSupabase(context, {sansTypes: true});
+  await page.goto("./");
+  await page.click("[data-act=nopen]");
+  await page.click("[data-act=topen]");
+  const tf = page.locator("#typesWrap form[data-form=type]");
+  await tf.locator("[name=nom]").fill("Séance 2");
+  await tf.locator("[name=dist]").fill("1800");
+  await tf.locator("button[type=submit]").click();
+  await page.click("[data-act=ncancel]");
+  await ajouterNatation(page, 1500, "35 min");
+  await expect.poll(() => Object.keys(db.seances).length).toBe(1);
+  await expect.poll(() => page.evaluate(() => store.status)).toBe("à jour");
+  expect(Object.values(await page.evaluate(() => store.list("types")))[0].nom).toBe("Séance 2");
+  await page.reload();
+  await expect(page.locator(".types-list li")).toHaveCount(1);
+});
 });
 
 test("manifeste et balises d'installation", async ({page, request}) => {

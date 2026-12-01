@@ -16,11 +16,12 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 SAUVEGARDES = RACINE / "sauvegardes"
 
-# Mêmes colonnes que store.js (COLS) et que supabase/migrations/20261128_init.sql
+# Mêmes colonnes que store.js (COLS) et que supabase/migrations/ (init, puis types)
 COLS = {
     "seances": ["date", "sport", "dist", "duree", "effort", "nom", "titre", "note", "segments",
                 "transitions", "preset", "source", "ext_id", "created"],
     "pb": ["nage", "dist", "bassin", "temps", "date", "note"],
+    "types": ["nom", "sport", "dist", "titre", "created"],   # 20261130_types.sql
 }
 
 
