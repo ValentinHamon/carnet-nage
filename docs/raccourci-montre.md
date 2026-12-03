@@ -6,7 +6,9 @@
 Comment ça marche : Raccourcis ne sait pas lire un entraînement entier, mais il lit les échantillons
 « Distance de nage » que la montre enregistre pendant la nage.
 - distance = somme des échantillons du jour ;
-- durée = du début du premier échantillon à la fin du dernier ;
+- durée = du début du premier échantillon à la fin du dernier, soit le « temps écoulé » de Forme,
+  pauses comprises (vérifié le 03/12/2026 : 50:56 importé, 51:06 écoulé, 48:00 d'entraînement). Après
+  une pause, corriger la durée en notant l'effort ;
 - une séance par jour de nage. Relancer le raccourci le même jour ne crée pas de doublon :
   il complète la séance si la montre n'avait pas fini de synchroniser (tant que l'effort n'est pas noté).
 
@@ -40,6 +42,7 @@ from List », Shortcuts ne propose plus Start Date / End Date (essayé le 03/12/
 
 1. **Wait** : 60 seconds (le temps que la montre synchronise).
 2. **Find Health Samples** : Type is Swimming Distance ; Start Date is today ; pas de tri, pas de limite.
+   Juste dessous : **Set Variable** `echantillons` (tous les échantillons du jour, repris à l'étape 14).
 3. **If** [Health Samples] *does not have any value* :
 4. &nbsp;&nbsp;**Show Notification** « Carnet: no swim found. If the iPhone was locked, run it again. »
    (dans la première ligne de l'action, pas dans Title)
@@ -52,7 +55,8 @@ from List », Shortcuts ne propose plus Start Date / End Date (essayé le 03/12/
 11. **Get Details of Health Sample** : End Date, de [Health Samples] de l'étape 10.
 12. **Format Date** : ISO 8601, avec l'heure.
 13. **Set Variable** `fin`.
-14. **Get Details of Health Sample** : Value, de [Health Samples] de l'étape 2 (tous les échantillons).
+14. **Get Details of Health Sample** : Value, de la variable [echantillons]. Choisir Value d'abord, puis
+    l'entrée : sinon Shortcuts masque Value. (Avec Select Variable, l'étape 2 n'était pas sélectionnable.)
 15. **Calculate Statistics** : Sum.
 16. **Set Variable** `dist` (l'entrée s'appelle « Sum »).
 17. **Get Contents of URL** :
