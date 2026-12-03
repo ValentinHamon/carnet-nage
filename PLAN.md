@@ -39,6 +39,8 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
       importer_montre (jeton secret, ajout seul), une séance par jour, « montre » et « doublon ? » dans le
       Journal. Guide : docs/raccourci-montre.md. Reste : Valentin crée son jeton et le raccourci.
       Plus tard, si besoin : course (l'échantillon marche + course mélange la marche du quotidien).
+      03/12/2026 (suite) : temps écoulé de la montre gardé à part (extra.duree_ecoulee), durée corrigeable
+      après une pause ; doublon montre/manuel à 5 min près ; allure /100 m dans les lignes de nage du Journal.
 - [x] 6. Rappel de test dans le Journal : « Test 400 m conseillé à partir du … », qui disparaît une fois
       le chrono noté.
       Fait le 01/12/2026 : date = dernier chrono sur la distance + 14 jours ; visible 7 jours avant ;

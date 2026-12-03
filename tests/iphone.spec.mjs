@@ -215,7 +215,7 @@ test("« Refaire aujourd'hui » préremplit une nouvelle séance sans toucher l'
 
 test("nage importée de la montre : signalée, doublon probable montré, effort ajouté sans perdre source ni ext_id", async ({page, context}) => {
   await fauxSupabase(context, {connecte: false});
-  const montre = {date: jour(1), sport: "Natation", dist: 2150, duree: 3240, source: "montre", ext_id: "nage:2026-12-02T12:00:00Z", created: "2026-12-02T12:00:00Z"};
+  const montre = {date: jour(1), sport: "Natation", dist: 2150, duree: 3240, source: "montre", ext_id: "nage:2026-12-02T12:00:00Z", created: "2026-12-02T12:00:00Z", duree_ecoulee: 3240};
   const s = {...EXEMPLE[0], m1: montre};
   await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, [s, EXEMPLE[1]]);
   const erreurs = surveiller(page);
@@ -228,15 +228,29 @@ test("nage importée de la montre : signalée, doublon probable montré, effort 
   await expect(ligne).toContainText("doublon ?");
   await expect(page.locator("[data-act=eopen][data-id=a]")).not.toContainText("doublon ?");
   await expect(page.locator("[data-act=eopen][data-id=e]")).not.toContainText("doublon ?");
+  // allure /100 m à côté de la durée, natation seulement : 2200 m en 55 min -> 2:30 ; 1800 m en 45 min -> 2:30
+  await expect(page.locator("[data-act=eopen][data-id=a]")).toContainText("2:30 /100 m");
+  await expect(page.locator("[data-act=eopen][data-id=m1]")).toContainText("2:31 /100 m");
+  await expect(page.locator("[data-act=eopen][data-id=b]")).not.toContainText("/100 m");
+  // cas réel du 01/12/2026 : 48:00 notées à la main, 50:56 de temps écoulé à la montre (écart < 5 min)
+  await page.evaluate(([j]) => { store.set("seances", "r1", {date: j, sport: "Natation", dist: 2100, duree: 2880, effort: 7});
+    store.set("seances", "r2", {date: j, sport: "Natation", dist: 2100, duree: 3056, source: "montre", ext_id: "nage:r"}); }, [jour(20)]);
+  await expect(page.locator("[data-act=eopen][data-id=r2]")).toContainText("doublon ?");
+  await page.evaluate(() => { store.set("seances", "r3", {date: "2020-01-01", sport: "Natation", dist: 2100, duree: 2880});
+    store.set("seances", "r4", {date: "2020-01-01", sport: "Natation", dist: 2100, duree: 3200, source: "montre", ext_id: "nage:s"}); });
+  await expect(page.locator("[data-act=eopen][data-id=r4]")).not.toContainText("doublon ?");   // 5 min 20 d'écart
 
   await ligne.click();
   const f = page.locator("form[data-form=seance][data-id=m1]");
   await expect(f).toContainText("Importée de l'Apple Watch");
   await expect(f).toContainText("Doublon probable");
+  await expect(f).toContainText("Temps écoulé à la montre : 54 min");
+  // pause de 3 min : Valentin corrige la durée ; le temps écoulé de la montre reste gardé
+  await f.locator("[name=duree]").fill("51 min");
   await f.locator("[data-act=eff][data-v='7']").click();
   await f.locator("button[type=submit]").first().click();
   const x = await page.evaluate(() => store.get("seances", "m1"));
-  expect([x.effort, x.source, x.ext_id, x.dist, x.duree]).toEqual([7, "montre", montre.ext_id, 2150, 3240]);
+  expect([x.effort, x.source, x.ext_id, x.dist, x.duree, x.duree_ecoulee]).toEqual([7, "montre", montre.ext_id, 2150, 3060, 3240]);
 
   // la copie d'une nage de la montre est une séance manuelle
   await page.click("[data-act=eopen][data-id=m1]");

@@ -462,12 +462,13 @@ const effLevel = n => !n ? 0 : n<=3 ? 1 : n<=5 ? 2 : n<=7 ? 3 : 4;
 function sportSeg(current, act){ return `<div class="seg" role="group" aria-label="Sport">${Object.keys(SPORTS).map(s=>
   `<button type="button" data-act="${act}" data-v="${s}" aria-pressed="${s===current}" style="--c:${SPORTS[s]}">${SPORT_LBL[s]||s}</button>`).join("")}</div>`; }
 // Séance importée de la montre : séance notée à la main le même jour, même sport, distance à 5 % près,
-// durée à 2 min près. On la signale sans rien supprimer : Valentin choisit laquelle garder.
+// durée à 5 min près (la montre compte le temps écoulé, pauses comprises ; choix de Valentin le 03/12/2026).
+// On la signale sans rien supprimer : Valentin choisit laquelle garder.
 function doublonDe(id, x){
   if(x.source!=="montre") return null;
   const near=(a,b,ok)=>a!=null&&b!=null&&ok(Math.abs(a-b),Math.max(a,b));
   return Object.entries(seances).find(([j,y])=>j!==id && y.source!=="montre" && y.date===x.date && y.sport===x.sport
-    && near(+y.dist,+x.dist,(d,m)=>d<=0.05*m) && near(+y.duree,+x.duree,d=>d<=120)) || null;
+    && near(+y.dist,+x.dist,(d,m)=>d<=0.05*m) && near(+y.duree,+x.duree,d=>d<=300)) || null;
 }
 function seanceForm(x, id){
   const sp = x.sport, run = isKm(sp), nodist = sp==="Force" || sp==="Multi", multi = sp==="Multi";
@@ -486,6 +487,7 @@ function seanceForm(x, id){
     ${nodist?"":`<label>Distance (${run?"km":"m"})<input id="f-dist-${id||"n"}" name="dist" type="number" inputmode="decimal" min="0" step="${run?"0.01":"25"}" value="${esc(distVal)}" ${sp==="Natation"?"required":""}></label>`}
     ${multi?multiBlock(x,id):""}
     ${multi?"":`<label>Durée<input id="f-dur-${id||"n"}" name="duree" type="text" inputmode="text" autocomplete="off" autocapitalize="off" placeholder="1h15 ou 45 min" value="${esc(x.duree!=null?fmtDuree(x.duree):"")}"></label>`}
+    ${id&&x.duree_ecoulee!=null?`<p class="cap full">Temps écoulé à la montre : ${esc(fmtDuree(x.duree_ecoulee))}, pauses comprises. Corrige la durée si tu as fait des pauses : le temps écoulé reste gardé.</p>`:""}
     <div class="full effort"><span class="lbl">Effort ressenti (sert aux prédictions)</span>
       <input type="hidden" name="effort" value="${esc(x.effort??"")}">
       <div class="effrow" role="group" aria-label="Effort de 1 à 10">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-act="eff" data-v="${n}" aria-pressed="${+x.effort===n}" class="e${effLevel(n)}">${n}</button>`).join("")}</div>
@@ -605,11 +607,12 @@ function itemHTML(id,x){
   const multi = x.sport==="Multi";
   const dist = multi ? (x.nom||"Multisport") : x.dist ? distLabel(x) : (x.sport==="Force" ? "Force" : "–");
   const dur = multi ? (multiTotal(x)?fmtDuree(multiTotal(x)):"") : x.duree!=null ? fmtDuree(x.duree) : "";
+  const pace = x.sport==="Natation" && x.dist>0 && x.duree>0 ? fmtPace(x.duree/x.dist*100) : "";
   const legs = multi ? (x.segments||[]).map(g=>`<i style="--c:${SPORTS[g.sport]||"var(--other)"}">${esc(g.dist?distLabel(g):g.sport)}</i>`).join("") : "";
   return `<div class="item" style="--c:${SPORTS[x.sport]||"var(--other)"}">
-    <button class="row" data-act="eopen" data-id="${id}" aria-expanded="${editId===id}" aria-label="${esc(x.sport)} du ${d.getDate()} ${MOIS[d.getMonth()]} : ${esc(dist)}${dur?", "+esc(dur):""}. Modifier">
+    <button class="row" data-act="eopen" data-id="${id}" aria-expanded="${editId===id}" aria-label="${esc(x.sport)} du ${d.getDate()} ${MOIS[d.getMonth()]} : ${esc(dist)}${dur?", "+esc(dur):""}${pace?", "+pace+" aux 100 mètres":""}. Modifier">
       <span class="date num"><b>${d.getDate()}</b><small>${JOURS[d.getDay()]}</small></span>
-      <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${x.effort?"":`<span class="noeff">effort ?</span>`}${doublonDe(id,x)?`<span class="noeff">doublon ?</span>`:""}${legs?`<span class="legs">${legs}</span>`:`<span class="sp"><i class="dot" style="--c:${SPORTS[x.sport]||"var(--other)"}"></i>${esc([SPORT_LBL[x.sport]||(x.sport==="Natation"?"Nage":x.sport), x.nom, x.source==="montre"&&"montre"].filter(Boolean).join(" · "))}</span>`}</span>
+      <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${pace?`<span class="pace">${pace} /100 m</span>`:""}${x.effort?"":`<span class="noeff">effort ?</span>`}${doublonDe(id,x)?`<span class="noeff">doublon ?</span>`:""}${legs?`<span class="legs">${legs}</span>`:`<span class="sp"><i class="dot" style="--c:${SPORTS[x.sport]||"var(--other)"}"></i>${esc([SPORT_LBL[x.sport]||(x.sport==="Natation"?"Nage":x.sport), x.nom, x.source==="montre"&&"montre"].filter(Boolean).join(" · "))}</span>`}</span>
       <span class="mod"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
     </button>
     ${editId===id?`<div class="edit">${seanceForm(editDraft,id)}</div>`:""}

@@ -20,6 +20,8 @@ description: Modifier le schéma des données du Carnet de nage, ou importer et 
 - Garder RLS active sur chaque table, avec une ligne visible seulement par son propriétaire.
 - Pour un import, dédoublonner sur la date, le sport, la distance à 5 % près et la durée à
   2 minutes près. Montrer les doublons probables à Valentin au lieu de les supprimer.
+  Exception : séance de la montre face à une séance manuelle, durée à 5 minutes près (la montre compte
+  le temps écoulé, pauses comprises ; décidé par Valentin le 03/12/2026).
 - Champs prévus pour l'import depuis la montre : `source` ("manuel" ou "montre") et `ext_id`
   (identifiant de l'entraînement dans Santé, unique).
 
