@@ -34,43 +34,49 @@ ne modifie et ne supprime rien. Relancer le script le remplace (par exemple si l
 
 ## 2. Le raccourci, sur l'iPhone
 
-App Raccourcis > « + » > nommer « Nage → Carnet ». Ajouter dans l'ordre :
+Noms des actions tels qu'ils apparaissent sur un iPhone en anglais. App Shortcuts > « + » > nommer
+« Swim → Carnet ». Les dates passent par une recherche Santé limitée à 1 échantillon : avec « Get Item
+from List », Shortcuts ne propose plus Start Date / End Date (essayé le 03/12/2026).
 
-1. **Attendre** : 60 secondes (le temps que la montre synchronise).
-2. **Rechercher des échantillons Santé** : Type = Distance de nage ; filtre « Date de début est
-   aujourd'hui » ; Trier par Date de début, Le plus ancien d'abord ; Unité = m (si l'option est proposée).
-3. **Si** « Échantillons santé » *n'a aucune valeur* : **Afficher la notification** « Carnet : aucune
-   nage trouvée. Si l'iPhone était verrouillé, relance le raccourci. », puis **Arrêter ce raccourci**.
-   Fin si.
-4. **Obtenir l'élément de la liste** : Premier élément de « Échantillons santé ».
-   **Obtenir les détails des échantillons Santé** : Date de début. **Formater la date** : ISO 8601,
-   avec l'heure. **Définir la variable** `debut`.
-5. **Obtenir l'élément de la liste** : Dernier élément de « Échantillons santé ».
-   **Obtenir les détails** : Date de fin. **Formater la date** : ISO 8601, avec l'heure.
-   **Définir la variable** `fin`.
-6. **Obtenir les détails des échantillons Santé** : Valeur, sur « Échantillons santé ».
-   **Calculer les statistiques** : Somme. **Définir la variable** `dist`.
-7. **Obtenir le contenu de l'URL** :
+1. **Wait** : 60 seconds (le temps que la montre synchronise).
+2. **Find Health Samples** : Type is Swimming Distance ; Start Date is today ; pas de tri, pas de limite.
+3. **If** [Health Samples] *does not have any value* :
+4. &nbsp;&nbsp;**Show Notification** « Carnet: no swim found. If the iPhone was locked, run it again. »
+   (dans la première ligne de l'action, pas dans Title)
+5. &nbsp;&nbsp;**Stop This Shortcut**. Otherwise vide. End If.
+6. **Find Health Samples** : Swimming Distance, today ; Sort by Start Date, Oldest First ; Limit 1.
+7. **Get Details of Health Sample** : Start Date, de [Health Samples] de l'étape 6.
+8. **Format Date** : ISO 8601, Include ISO 8601 Time activé.
+9. **Set Variable** `debut`.
+10. **Find Health Samples** : Swimming Distance, today ; Sort by End Date, Latest First ; Limit 1.
+11. **Get Details of Health Sample** : End Date, de [Health Samples] de l'étape 10.
+12. **Format Date** : ISO 8601, avec l'heure.
+13. **Set Variable** `fin`.
+14. **Get Details of Health Sample** : Value, de [Health Samples] de l'étape 2 (tous les échantillons).
+15. **Calculate Statistics** : Sum.
+16. **Set Variable** `dist` (l'entrée s'appelle « Sum »).
+17. **Get Contents of URL** :
    - URL : `https://fdwxxlrveganfnidomve.supabase.co/rest/v1/rpc/importer_montre`
-   - Méthode : POST
-   - En-têtes : `apikey` = `sb_publishable_oAsF6mPM95W-CtSF-K0nVw_15o93mr7` (la clé publique de
+   - Method : POST
+   - Headers : `apikey` = `sb_publishable_oAsF6mPM95W-CtSF-K0nVw_15o93mr7` (la clé publique de
      config.js) ; `Content-Type` = `application/json`
-   - Corps de la requête : JSON, avec 4 champs :
-     `jeton` (Texte : le jeton de l'étape 1), `debut` (Texte : variable debut),
-     `fin` (Texte : variable fin), `dist` (Nombre : variable dist)
-8. **Afficher la notification** : « Carnet : » suivi du « Contenu de l'URL ».
+   - Request Body : JSON, 4 champs : `jeton` (Text : le jeton de l'étape 1), `debut` (Text : variable
+     debut), `fin` (Text : variable fin), `dist` (Number : variable dist)
+18. **Show Notification** : « Carnet: » suivi de [Contents of URL].
+
+Pour changer l'entrée d'une action (bulle bleue) : toucher la bulle > Select Variable > toucher l'étape
+voulue. Les étapes 3, 6, 10 et 14 partent d'une recherche Santé ; les autres prennent l'étape juste au-dessus.
 
 Tester : lancer le raccourci un jour où tu as nagé. La notification doit contenir `"statut":"ajoutee"`
 (ou `"deja"` la deuxième fois), et la séance apparaît dans le Journal.
 
 Si la distance est environ 9 % trop grande (1640 au lieu de 1500), Santé compte en yards : régler
-l'unité en mètres à l'étape 2 ou la longueur du bassin en mètres sur la montre, ou multiplier par 0,9144
-à l'étape 6.
+la longueur du bassin en mètres sur la montre.
 
 ## 3. L'automatisation
 
-Raccourcis > Automatisation > « + » > **Entraînement Apple Watch** > **Se termine** > **Tous les sports
-aquatiques** > **Exécuter immédiatement** > choisir « Nage → Carnet ».
+Raccourcis > Automatisation > « + » > **Apple Watch Workout** > **Ends** > **Any Water Sports** >
+**Run Immediately** > choisir « Swim → Carnet ».
 
 Si l'automatisation ne part pas ou ne trouve rien (iPhone verrouillé), lancer le raccourci à la main,
 iPhone déverrouillé, le même jour avant minuit.
@@ -80,7 +86,7 @@ iPhone déverrouillé, le même jour avant minuit.
 - `statut: ajoutee` : nouvelle séance ; `completee` : séance du jour complétée ; `deja` : rien à faire
   (séance du jour déjà complète, effort déjà noté ou séance supprimée).
 - `jeton inconnu` : jeton mal copié ou remplacé, refaire l'étape 1.
-- `nage invalide` : moins de 25 m, moins d'une minute ou plus de 4 h : vérifier les étapes 4 à 6.
+- `nage invalide` : moins de 25 m, moins d'une minute ou plus de 4 h : vérifier les étapes 6 à 16.
 - `plusieurs nages aujourd'hui` : la première nage du jour est déjà là ; noter la suivante à la main.
 - Doublon : si tu avais déjà noté la nage à la main, le Journal affiche « doublon ? » ; ouvre la séance
   et supprime l'une des deux.
