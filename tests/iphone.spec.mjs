@@ -213,6 +213,41 @@ test("« Refaire aujourd'hui » préremplit une nouvelle séance sans toucher l'
   expect(vraiesErreurs(erreurs, false)).toEqual([]);
 });
 
+test("nage importée de la montre : signalée, doublon probable montré, effort ajouté sans perdre source ni ext_id", async ({page, context}) => {
+  await fauxSupabase(context, {connecte: false});
+  const montre = {date: jour(1), sport: "Natation", dist: 2150, duree: 3240, source: "montre", ext_id: "nage:2026-12-02T12:00:00Z", created: "2026-12-02T12:00:00Z"};
+  const s = {...EXEMPLE[0], m1: montre};
+  await context.addInitScript(([s, pb]) => { if(!localStorage.getItem("carnet-s")){ localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); } }, [s, EXEMPLE[1]]);
+  const erreurs = surveiller(page);
+  await page.goto("./");
+
+  // a (2200 m en 55 min, notée à la main la veille) et m1 (2150 m en 54 min) : doublon probable
+  const ligne = page.locator("[data-act=eopen][data-id=m1]");
+  await expect(ligne).toContainText("montre");
+  await expect(ligne).toContainText("effort ?");
+  await expect(ligne).toContainText("doublon ?");
+  await expect(page.locator("[data-act=eopen][data-id=a]")).not.toContainText("doublon ?");
+  await expect(page.locator("[data-act=eopen][data-id=e]")).not.toContainText("doublon ?");
+
+  await ligne.click();
+  const f = page.locator("form[data-form=seance][data-id=m1]");
+  await expect(f).toContainText("Importée de l'Apple Watch");
+  await expect(f).toContainText("Doublon probable");
+  await f.locator("[data-act=eff][data-v='7']").click();
+  await f.locator("button[type=submit]").first().click();
+  const x = await page.evaluate(() => store.get("seances", "m1"));
+  expect([x.effort, x.source, x.ext_id, x.dist, x.duree]).toEqual([7, "montre", montre.ext_id, 2150, 3240]);
+
+  // la copie d'une nage de la montre est une séance manuelle
+  await page.click("[data-act=eopen][data-id=m1]");
+  await page.click("[data-act=redo]");
+  await page.locator("#addWrap form[data-form=seance] button[type=submit]").first().click();
+  const copie = Object.entries(await page.evaluate(() => store.list("seances"))).find(([id]) => !(id in s))[1];
+  expect(copie.source).toBeUndefined();
+  expect(copie.ext_id).toBeUndefined();
+  expect(vraiesErreurs(erreurs, false)).toEqual([]);
+});
+
 test.describe("séances types", () => {
 test.use({serviceWorkers: "block"});
 

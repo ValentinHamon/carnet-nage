@@ -32,8 +32,13 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
       (sombre). Police et photo hébergées dans l'app pour le hors-ligne. Remplace l'identité du point 4.
 
 ## Fonctions
-- [ ] 5. Import Apple Watch via un Raccourci iOS → Supabase (skill `migrer-donnees`). Distance, durée
+- [x] 5. Import Apple Watch via un Raccourci iOS → Supabase (skill `migrer-donnees`). Distance, durée
       et date automatiques, il ne reste que l'effort et la note.
+      Fait le 03/12/2026, natation seulement : Raccourcis ne lit pas les entraînements, seulement les
+      échantillons « Distance de nage ». Automatisation « fin d'un sport aquatique » → fonction
+      importer_montre (jeton secret, ajout seul), une séance par jour, « montre » et « doublon ? » dans le
+      Journal. Guide : docs/raccourci-montre.md. Reste : Valentin crée son jeton et le raccourci.
+      Plus tard, si besoin : course (l'échantillon marche + course mélange la marche du quotidien).
 - [x] 6. Rappel de test dans le Journal : « Test 400 m conseillé à partir du … », qui disparaît une fois
       le chrono noté.
       Fait le 01/12/2026 : date = dernier chrono sur la distance + 14 jours ; visible 7 jours avant ;

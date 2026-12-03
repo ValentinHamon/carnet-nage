@@ -461,12 +461,21 @@ function renderHeader(){
 const effLevel = n => !n ? 0 : n<=3 ? 1 : n<=5 ? 2 : n<=7 ? 3 : 4;
 function sportSeg(current, act){ return `<div class="seg" role="group" aria-label="Sport">${Object.keys(SPORTS).map(s=>
   `<button type="button" data-act="${act}" data-v="${s}" aria-pressed="${s===current}" style="--c:${SPORTS[s]}">${SPORT_LBL[s]||s}</button>`).join("")}</div>`; }
+// Séance importée de la montre : séance notée à la main le même jour, même sport, distance à 5 % près,
+// durée à 2 min près. On la signale sans rien supprimer : Valentin choisit laquelle garder.
+function doublonDe(id, x){
+  if(x.source!=="montre") return null;
+  const near=(a,b,ok)=>a!=null&&b!=null&&ok(Math.abs(a-b),Math.max(a,b));
+  return Object.entries(seances).find(([j,y])=>j!==id && y.source!=="montre" && y.date===x.date && y.sport===x.sport
+    && near(+y.dist,+x.dist,(d,m)=>d<=0.05*m) && near(+y.duree,+x.duree,d=>d<=120)) || null;
+}
 function seanceForm(x, id){
   const sp = x.sport, run = isKm(sp), nodist = sp==="Force" || sp==="Multi", multi = sp==="Multi";
   const distVal = x.dist ? (run ? x.dist/1000 : x.dist) : "";
   return `<form class="f" data-form="seance" data-id="${id||""}">
     ${id?"":`<h2>Nouvelle séance</h2>`}
     ${id?"":reprendreSelect()}
+    ${id&&x.source==="montre"?`<p class="cap full">Importée de l'Apple Watch. Ajoute l'effort et une note si tu veux.${(()=>{ const d=doublonDe(id,seances[id]||x); return d?` Doublon probable de la séance notée à la main (${esc(distLabel(d[1]))}${d[1].duree!=null?" en "+esc(fmtDuree(d[1].duree)):""}) : supprime l'une des deux pour ne pas la compter deux fois.`:""; })()}</p>`:""}
     ${sportSeg(sp, id?"esport":"nsport")}
     <label class="full">Date<input id="f-date-${id||"n"}" name="date" type="date" value="${x.date||TODAY}" required></label>
     <div class="seg full" role="group" aria-label="Date rapide">
@@ -600,7 +609,7 @@ function itemHTML(id,x){
   return `<div class="item" style="--c:${SPORTS[x.sport]||"var(--other)"}">
     <button class="row" data-act="eopen" data-id="${id}" aria-expanded="${editId===id}" aria-label="${esc(x.sport)} du ${d.getDate()} ${MOIS[d.getMonth()]} : ${esc(dist)}${dur?", "+esc(dur):""}. Modifier">
       <span class="date num"><b>${d.getDate()}</b><small>${JOURS[d.getDay()]}</small></span>
-      <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${x.effort?"":`<span class="noeff">effort ?</span>`}${legs?`<span class="legs">${legs}</span>`:`<span class="sp"><i class="dot" style="--c:${SPORTS[x.sport]||"var(--other)"}"></i>${esc([SPORT_LBL[x.sport]||(x.sport==="Natation"?"Nage":x.sport), x.nom].filter(Boolean).join(" · "))}</span>`}</span>
+      <span class="dd num"><b>${esc(dist)}</b>${dur?`<span>${esc(dur)}</span>`:""}${x.effort?"":`<span class="noeff">effort ?</span>`}${doublonDe(id,x)?`<span class="noeff">doublon ?</span>`:""}${legs?`<span class="legs">${legs}</span>`:`<span class="sp"><i class="dot" style="--c:${SPORTS[x.sport]||"var(--other)"}"></i>${esc([SPORT_LBL[x.sport]||(x.sport==="Natation"?"Nage":x.sport), x.nom, x.source==="montre"&&"montre"].filter(Boolean).join(" · "))}</span>`}</span>
       <span class="mod"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
     </button>
     ${editId===id?`<div class="edit">${seanceForm(editDraft,id)}</div>`:""}
@@ -1074,7 +1083,9 @@ document.addEventListener("submit", ev=>{
       nom:(fd.get("nom")||"").trim(), titre:(fd.get("titre")||"").trim(), note:(fd.get("note")||"").trim(),
       ...(sport==="Multi" ? {segments, transitions, preset: base.preset||null} : {}),
       created: id ? (seances[id].created||new Date().toISOString()) : new Date().toISOString()};
-    if(id){ editId=null; save("seances",id,obj); }
+    if(id){ const FORM=["date","sport","dist","duree","effort","nom","titre","note","segments","transitions","preset","created"];
+      for(const [k,v] of Object.entries(seances[id]||{})) if(!FORM.includes(k)) obj[k]=v;
+      editId=null; save("seances",id,obj); }
     else if(ev.submitter && ev.submitter.name==="next"){
       const d=D(obj.date); d.setDate(d.getDate()+1); const nd=isoD(d) > TODAY ? TODAY : isoD(d);
       draft={sport, date:nd}; addOpen=true; save("seances",newId(),obj);
