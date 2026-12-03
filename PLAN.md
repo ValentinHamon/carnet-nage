@@ -25,6 +25,11 @@ Règle du CLAUDE.md : chaque nouvelle fonction doit accélérer la saisie ou ser
       chiffres en 600, or lisible (5,3:1), flèches à la place de « Modifier », ligne d'eau entre les mois,
       nageur au bout de la barre Objectif, chronos des records en tableau de chronométrage.
       À faire plus tard : taille de texte iOS (Dynamic Type) ; icône remplie pour l'onglet actif.
+- [x] 4 bis. Refonte « bassin vu d'en haut » (02/12/2026, choisie par Valentin sur maquettes) :
+      photo d'un bassin en fond (Silas Baisch, Unsplash), nette en haut et floutée sous la liste ;
+      cartes en verre fumé ; chiffres en Krona One ; accent jaune des lignes d'eau ; barre d'onglets en
+      pilule flottante avec le « + » à côté ; saisie dans une feuille qui monte du bas ; un seul mode
+      (sombre). Police et photo hébergées dans l'app pour le hors-ligne. Remplace l'identité du point 4.
 
 ## Fonctions
 - [ ] 5. Import Apple Watch via un Raccourci iOS → Supabase (skill `migrer-donnees`). Distance, durée

@@ -34,7 +34,8 @@ Elle s'utilise presque uniquement sur iPhone, depuis l'écran d'accueil. Interfa
 - JS vanilla, sans framework. Toute nouvelle dépendance doit être justifiée.
 - À chaque déploiement, incrémenter la version du cache du service worker (skill `deployer`).
   Sinon l'iPhone garde l'ancienne version.
-- Tester à 390 px de large, en mode clair et sombre, avec l'encoche (safe-area).
+- Un seul mode d'affichage depuis le 02/12/2026 : photo du bassin en fond, cartes en verre fumé, textes clairs.
+  Pas de mode clair. Tester à 390 px de large, avec l'encoche (safe-area), en vérifiant la lisibilité sur la photo.
 - Afficher les durées au format « 1h15 » ou « 45 min », et les allures en m:ss.
 - Écrire les formules en texte brut dans les réponses et les commentaires.
 

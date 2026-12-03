@@ -133,8 +133,11 @@ test("hors ligne : avec le service worker, l'app s'ouvre et accepte une saisie",
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("nav.tabs")).toBeVisible();
-  const police = await page.evaluate(() => document.fonts.check('600 44px "Barlow Condensed"'));
-  expect(police, "polices disponibles hors ligne").toBe(true);
+  await page.evaluate(() => document.fonts.load('44px "Krona One"'));
+  const police = await page.evaluate(() => document.fonts.check('44px "Krona One"'));
+  expect(police, "police des chiffres disponible hors ligne").toBe(true);
+  const fond = await page.evaluate(() => new Promise(ok => { const i = new Image(); i.onload = () => ok(true); i.onerror = () => ok(false); i.src = "img/bassin.jpg"; }));
+  expect(fond, "photo du fond disponible hors ligne").toBe(true);
   await ajouterNatation(page, 1000, "25");
   await expect(page.locator("#status")).toHaveText("Enregistré sur cet appareil.");
   await page.reload();
@@ -143,8 +146,9 @@ test("hors ligne : avec le service worker, l'app s'ouvre et accepte une saisie",
   expect(vraiesErreurs(erreurs, true)).toEqual([]);
 });
 
-for(const colorScheme of ["light", "dark"]){
-  test(`affichage ${colorScheme} : chaque onglet, sans défilement horizontal ni erreur`, async ({browser}) => {
+// un seul mode (sombre, photo en fond) depuis le 02/12/2026 : on vérifie aussi qu'un iPhone réglé en clair garde ce rendu
+for(const colorScheme of ["light"]){
+  test(`affichage (iPhone réglé en ${colorScheme}) : chaque onglet, sans défilement horizontal ni erreur`, async ({browser}) => {
     const context = await browser.newContext({...test.info().project.use, colorScheme});
     await fauxSupabase(context, {connecte: false});
     await context.addInitScript(([s, pb]) => { localStorage.setItem("carnet-s", JSON.stringify(s)); localStorage.setItem("carnet-pb", JSON.stringify(pb)); }, EXEMPLE);
@@ -158,7 +162,7 @@ for(const colorScheme of ["light", "dark"]){
       await page.waitForTimeout(150);
       const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
       expect(sw, `défilement horizontal dans ${onglet}`).toBeLessThanOrEqual(iw);
-      await page.screenshot({path: `${CAPTURES}/${onglet}-${colorScheme}.png`, fullPage: true});
+      await page.screenshot({path: `${CAPTURES}/${onglet}.png`});
       const [nw, nsw] = await page.locator("nav.tabs").evaluate(n => [n.clientWidth, n.scrollWidth]);
       expect(nsw, "les 4 onglets tiennent sur une ligne").toBeLessThanOrEqual(nw);
     }
